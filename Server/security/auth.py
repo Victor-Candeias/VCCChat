@@ -100,20 +100,12 @@ def unauthorized():
     )
 
 
-async def get_current_session(
-    credentials: Annotated[
-        HTTPAuthorizationCredentials | None,
-        Depends(bearer_scheme)
-    ],
-    db: AsyncSession = Depends(get_db)
-) -> UserSession:
-
-    if credentials is None:
-        raise unauthorized()
+def decode_access_token(token: str) -> dict:
 
     try:
+
         payload = jwt.decode(
-            credentials.credentials,
+            token,
             settings.JWT_SECRET_KEY,
             algorithms=[settings.JWT_ALGORITHM],
             issuer="VCCChat",
@@ -129,10 +121,26 @@ async def get_current_session(
         if not isinstance(payload["sid"], str):
             raise unauthorized()
 
+        if not isinstance(payload["sub"], str):
+            raise unauthorized()
+
+        return payload
+
     except jwt.InvalidTokenError:
         raise unauthorized()
 
-    session = await db.get(UserSession, payload["sid"])
+
+async def authenticate_access_token(
+    token: str,
+    db: AsyncSession
+) -> UserSession:
+
+    payload = decode_access_token(token)
+
+    session = await db.get(
+        UserSession,
+        payload["sid"]
+    )
 
     if (
         session is None
@@ -142,12 +150,32 @@ async def get_current_session(
     ):
         raise unauthorized()
 
-    user = await db.get(User, session.user_id)
+    user = await db.get(
+        User,
+        session.user_id
+    )
 
     if user is None or not user.is_active:
         raise unauthorized()
 
     return session
+
+
+async def get_current_session(
+    credentials: Annotated[
+        HTTPAuthorizationCredentials | None,
+        Depends(bearer_scheme)
+    ],
+    db: AsyncSession = Depends(get_db)
+) -> UserSession:
+
+    if credentials is None:
+        raise unauthorized()
+
+    return await authenticate_access_token(
+        credentials.credentials,
+        db
+    )
 
 
 async def get_current_user(

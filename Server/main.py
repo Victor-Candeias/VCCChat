@@ -18,6 +18,8 @@ from Server.api.auth import router as auth_router
 from Server.api.users import router as users_router
 from Server.api.conversations import router as conversations_router
 from Server.api.messages import router as messages_router
+from Server.api.websocket import router as websocket_router
+from Server.realtime import ConnectionManager
 
 APP_NAME = "VCCChat Server"
 APP_VERSION = "0.0.4.1"
@@ -28,10 +30,15 @@ async def lifespan(app: FastAPI):
 
     await init_db()
 
+    app.state.connection_manager = ConnectionManager()
+
     try:
         yield
     finally:
-        await close_db()
+        try:
+            await app.state.connection_manager.shutdown()
+        finally:
+            await close_db()
 
 
 app = FastAPI(
@@ -46,6 +53,7 @@ app.include_router(auth_router)
 app.include_router(users_router)
 app.include_router(conversations_router)
 app.include_router(messages_router)
+app.include_router(websocket_router)
 
 @app.get("/")
 async def root():

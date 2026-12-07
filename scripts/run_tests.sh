@@ -77,6 +77,11 @@ import socket
 port = int(os.environ["VCCCHAT_TEST_PORT"])
 
 with socket.socket() as sock:
+    sock.setsockopt(
+        socket.SOL_SOCKET,
+        socket.SO_REUSEADDR,
+        1
+    )
     sock.bind(("127.0.0.1", port))
 
 print("Test port available.")
