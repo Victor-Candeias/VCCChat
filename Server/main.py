@@ -16,7 +16,7 @@ from Server.database.connection import (
 
 from Server.api.auth import router as auth_router
 from Server.api.users import router as users_router
-
+from Server.api.conversations import router as conversations_router
 
 APP_NAME = "VCCChat Server"
 APP_VERSION = "0.0.3"
@@ -43,7 +43,9 @@ app = FastAPI(
 
 app.include_router(auth_router)
 app.include_router(users_router)
-
+app.include_router(auth_router)
+app.include_router(users_router)
+app.include_router(conversations_router)
 
 @app.get("/")
 async def root():
