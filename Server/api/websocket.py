@@ -120,7 +120,9 @@ async def websocket_endpoint(
 
         connection_id = await manager.connect(
             user_id,
-            websocket
+            websocket,
+            session_id=session_id,
+            expires_at=expires_at
         )
 
     except (

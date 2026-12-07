@@ -1,7 +1,8 @@
 from fastapi import (
     APIRouter,
     Depends,
-    Response
+    Response,
+    Request
 )
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -17,6 +18,10 @@ from Server.schemas.message import (
 
 from Server.services.message import (
     send_message
+)
+
+from Server.realtime.message_publisher import (
+    publish_message_created
 )
 
 
@@ -44,6 +49,7 @@ async def create_message(
     conversation_id: str,
     data: MessageCreate,
     response: Response,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ):
@@ -56,7 +62,19 @@ async def create_message(
     )
 
     if not created:
+
         response.status_code = 200
+
+    else:
+
+        manager = (
+            request.app.state.connection_manager
+        )
+
+        await publish_message_created(
+            manager,
+            message
+        )
 
     return message
 

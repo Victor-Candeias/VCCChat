@@ -2,7 +2,7 @@ import asyncio
 import logging
 
 from dataclasses import dataclass, field
-from typing import Any, Iterable
+from typing import Any, Iterable, Callable, Awaitable
 from uuid import uuid4
 
 from fastapi import WebSocket
@@ -25,6 +25,8 @@ class Connection:
     connection_id: str
     user_id: str
     websocket: WebSocket
+    session_id: str | None = None
+    expires_at: float | None = None
 
     send_lock: asyncio.Lock = field(
         default_factory=asyncio.Lock
@@ -76,7 +78,10 @@ class ConnectionManager:
     async def connect(
         self,
         user_id: str,
-        websocket: WebSocket
+        websocket: WebSocket,
+        *,
+        session_id: str | None = None,
+        expires_at: float | None = None
     ) -> str:
 
         if not user_id:
@@ -88,6 +93,8 @@ class ConnectionManager:
             connection_id=connection_id,
             user_id=user_id,
             websocket=websocket,
+            session_id=session_id,
+            expires_at=expires_at,
             active=False
         )
 
@@ -289,12 +296,23 @@ class ConnectionManager:
     async def _send(
         self,
         connection: Connection,
-        event: dict[str, Any]
+        event: dict[str, Any],
+        authorize: Callable[
+            [Connection], Awaitable[bool]
+        ] | None = None
     ) -> bool:
 
         async def send_event():
 
             async with connection.send_lock:
+
+                if not connection.active:
+                    return False
+
+                if authorize is not None:
+
+                    if not await authorize(connection):
+                        return False
 
                 if not connection.active:
                     return False
@@ -372,7 +390,11 @@ class ConnectionManager:
     async def send_to_users(
         self,
         user_ids: Iterable[str],
-        event: dict[str, Any]
+        event: dict[str, Any],
+        *,
+        authorize: Callable[
+            [Connection], Awaitable[bool]
+        ] | None = None
     ) -> int:
 
         async with self._lock:
@@ -394,7 +416,7 @@ class ConnectionManager:
 
         results = await asyncio.gather(
             *(
-                self._send(connection, event)
+                self._send(connection, event, authorize)
                 for connection in connections
             )
         )
