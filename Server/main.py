@@ -1,15 +1,37 @@
-from fastapi import FastAPI
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
+
 import platform
 import socket
 
+from fastapi import FastAPI, Depends
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from Server.database.connection import (
+    init_db,
+    close_db,
+    get_db
+)
+
 APP_NAME = "VCCChat Server"
-APP_VERSION = "0.0.1"
+APP_VERSION = "0.0.2"
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    await init_db()
+
+    yield
+
+    await close_db()
+
 
 app = FastAPI(
     title=APP_NAME,
     description="VCCChat Messaging Server API",
-    version=APP_VERSION
+    version=APP_VERSION,
+    lifespan=lifespan
 )
 
 
@@ -27,6 +49,18 @@ async def health():
     return {
         "status": "healthy",
         "timestamp": datetime.now(timezone.utc).isoformat()
+    }
+
+
+@app.get("/api/v1/health/database")
+async def database_health(
+    db: AsyncSession = Depends(get_db)
+):
+    await db.execute(text("SELECT 1"))
+
+    return {
+        "status": "healthy",
+        "database": "SQLite"
     }
 
 

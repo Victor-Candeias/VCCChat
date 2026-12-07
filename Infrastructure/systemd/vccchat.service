@@ -1,0 +1,27 @@
+[Unit]
+Description=VCCChat Server
+After=network.target
+
+[Service]
+Type=simple
+User=victor
+Group=victor
+
+WorkingDirectory=/home/victor/GIT/VCCChat
+
+ExecStart=/home/victor/GIT/VCCChat/.venv/bin/python -m uvicorn Server.main:app --host 0.0.0.0 --port 8000 --workers 1
+
+Restart=on-failure
+RestartSec=5
+
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+
+StandardOutput=journal
+StandardError=journal
+
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
