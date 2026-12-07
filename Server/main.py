@@ -14,17 +14,23 @@ from Server.database.connection import (
     get_db
 )
 
+from Server.api.auth import router as auth_router
+from Server.api.users import router as users_router
+
+
 APP_NAME = "VCCChat Server"
-APP_VERSION = "0.0.2"
+APP_VERSION = "0.0.3"
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+
     await init_db()
 
-    yield
-
-    await close_db()
+    try:
+        yield
+    finally:
+        await close_db()
 
 
 app = FastAPI(
@@ -35,8 +41,13 @@ app = FastAPI(
 )
 
 
+app.include_router(auth_router)
+app.include_router(users_router)
+
+
 @app.get("/")
 async def root():
+
     return {
         "application": APP_NAME,
         "version": APP_VERSION,
@@ -46,6 +57,7 @@ async def root():
 
 @app.get("/api/v1/health")
 async def health():
+
     return {
         "status": "healthy",
         "timestamp": datetime.now(timezone.utc).isoformat()
@@ -56,6 +68,7 @@ async def health():
 async def database_health(
     db: AsyncSession = Depends(get_db)
 ):
+
     await db.execute(text("SELECT 1"))
 
     return {
@@ -66,6 +79,7 @@ async def database_health(
 
 @app.get("/api/v1/server/info")
 async def server_info():
+
     return {
         "application": APP_NAME,
         "version": APP_VERSION,
