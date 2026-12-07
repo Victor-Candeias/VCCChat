@@ -69,3 +69,12 @@ As funcionalidades e tecnologias apresentadas correspondem à arquitetura e aos 
 ---
 
 **VCCChat — Private. Secure. Connected.**
+
+## Version 0.0.4
+
+Private and group conversations, REST messaging,
+cursor pagination, delivery and read receipts,
+and soft message deletion.
+
+See [API documentation](docs/API-v0.0.4.md)
+and [Changelog](CHANGELOG.md).
