@@ -20,6 +20,7 @@ from Server.api.conversations import router as conversations_router
 from Server.api.messages import router as messages_router
 from Server.api.websocket import router as websocket_router
 from Server.realtime import ConnectionManager
+from Server.realtime.heartbeat import HeartbeatSettings
 
 APP_NAME = "VCCChat Server"
 APP_VERSION = "0.0.4.1"
@@ -27,6 +28,10 @@ APP_VERSION = "0.0.4.1"
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+
+    app.state.heartbeat_settings = (
+        HeartbeatSettings.from_env()
+    )
 
     await init_db()
 

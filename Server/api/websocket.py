@@ -27,6 +27,12 @@ from Server.realtime import (
 )
 
 
+from Server.realtime.heartbeat import (
+    HeartbeatState,
+    HEARTBEAT_TIMEOUT_CODE
+)
+
+
 logger = logging.getLogger(__name__)
 
 
@@ -160,6 +166,10 @@ async def websocket_endpoint(
         if not connected:
             return
 
+        heartbeat = HeartbeatState(
+            websocket.app.state.heartbeat_settings
+        )
+
         next_auth_check = (
             time.monotonic() + AUTH_CHECK_INTERVAL
         )
@@ -199,9 +209,35 @@ async def websocket_endpoint(
 
                 continue
 
+            if heartbeat.has_timed_out():
+
+                close_code = HEARTBEAT_TIMEOUT_CODE
+
+                logger.debug(
+                    "Heartbeat timeout: connection=%s",
+                    connection_id
+                )
+
+                break
+
+            if heartbeat.is_ping_due():
+
+                sent = await manager.send_to_connection(
+                    connection_id,
+                    heartbeat.create_ping()
+                )
+
+                if not sent:
+                    break
+
+                heartbeat.mark_ping_sent()
+
+                continue
+
             timeout = min(
                 remaining,
-                auth_remaining
+                auth_remaining,
+                heartbeat.seconds_until_action()
             )
 
             try:
@@ -246,6 +282,12 @@ async def websocket_endpoint(
                     + AUTH_CHECK_INTERVAL
                 )
 
+            if heartbeat.has_timed_out():
+
+                close_code = HEARTBEAT_TIMEOUT_CODE
+
+                break
+
             raw = incoming.get("text")
 
             if raw is None:
@@ -282,10 +324,51 @@ async def websocket_endpoint(
 
             else:
 
-                if data.get("type") == "ping":
+                if data.get("type") == "pong":
+
+                    pong_data = data.get("data")
+
+                    ping_id = (
+                        pong_data.get("ping_id")
+                        if isinstance(pong_data, dict)
+                        else None
+                    )
+
+                    if heartbeat.accept_pong(ping_id):
+
+                        logger.debug(
+                            "Heartbeat pong: connection=%s rtt_ms=%.2f",
+                            connection_id,
+                            heartbeat.last_rtt_ms
+                        )
+
+                        continue
 
                     response = create_event(
-                        EventType.PONG
+                        EventType.ERROR,
+                        {
+                            "code": "invalid_pong",
+                            "message": "Invalid or unexpected pong"
+                        }
+                    )
+
+                elif data.get("type") == "ping":
+
+                    ping_data = data.get("data")
+
+                    pong_data = {}
+
+                    if isinstance(ping_data, dict):
+
+                        ping_id = ping_data.get("ping_id")
+
+                        if isinstance(ping_id, str):
+
+                            pong_data["ping_id"] = ping_id
+
+                    response = create_event(
+                        EventType.PONG,
+                        pong_data
                     )
 
                 else:
