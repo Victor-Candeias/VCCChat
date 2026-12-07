@@ -1,40 +1,128 @@
 # VCCChat
 
-**VCCChat** é uma aplicação de comunicação e mensagens instantâneas multiplataforma, desenvolvida em Python, com uma arquitetura cliente-servidor independente, segura e escalável.
+**VCCChat — Private. Secure. Connected.**
 
-O projeto tem como objetivo disponibilizar uma alternativa privada às aplicações de mensagens tradicionais, permitindo o alojamento do servidor em infraestrutura própria (*self-hosted*), garantindo maior controlo sobre os dados, a privacidade e a comunicação entre utilizadores.
+VCCChat é uma aplicação de comunicação e mensagens
+instantâneas multiplataforma, desenvolvida em Python,
+com uma arquitetura cliente-servidor independente,
+modular e self-hosted.
 
-## Funcionalidades previstas
+O projeto pretende disponibilizar uma alternativa
+privada às aplicações de mensagens tradicionais,
+permitindo maior controlo sobre a infraestrutura,
+os dados e a comunicação entre utilizadores.
 
-- Mensagens instantâneas em tempo real.
+## Versão atual
+
+**v0.0.4.1**
+
+Versão corretiva da API de conversas e mensagens,
+com eliminação de endpoints duplicados e novos
+testes automatizados de regressão.
+
+## Funcionalidades implementadas
+
+- Autenticação de utilizadores.
+- JWT e Refresh Tokens.
+- Password hashing com Argon2id.
+- Gestão de sessões.
 - Conversas privadas e de grupo.
-- Partilha de imagens, vídeos e documentos.
-- Envio de mensagens de áudio.
-- Chamadas de voz e vídeo.
-- Notificações push.
-- Estado dos utilizadores (online/offline).
-- Confirmação de envio, receção e leitura de mensagens.
-- Histórico e sincronização de conversas.
-- Encriptação ponta a ponta (E2EE).
-- Autenticação segura de utilizadores.
-- Funcionamento offline com sincronização automática.
+- Gestão de participantes e permissões.
+- Envio de mensagens de texto.
+- Histórico com paginação por cursor.
+- Idempotência através de client_message_id.
+- Confirmação de receção e leitura.
+- Estados individuais por destinatário.
+- Eliminação lógica de mensagens.
+- Persistência após reinício do servidor.
+- API REST com 24 operações.
+- Documentação Swagger/OpenAPI.
+- 81 testes automatizados.
 
-## Tecnologias
+## Arquitetura atual
 
 | Componente | Tecnologia |
 |---|---|
-| Linguagem de programação | Python |
-| Interface gráfica | Kivy / KivyMD |
+| Linguagem | Python 3.13 |
 | Backend | FastAPI |
-| Comunicação em tempo real | WebSockets |
-| Base de dados central | PostgreSQL |
-| Base de dados local | SQLite |
-| Cache e gestão de eventos | Redis |
-| Notificações push | Firebase Cloud Messaging |
-| Infraestrutura | Docker / Docker Compose |
-| Acesso externo | Cloudflare Tunnel |
-| CI/CD | GitHub Actions |
-| Compilação Android | Buildozer |
+| Servidor ASGI | Uvicorn |
+| Workers | 1 |
+| API | REST / JSON |
+| Base de dados | SQLite |
+| ORM | SQLAlchemy Async |
+| Migrações | Alembic |
+| Autenticação | JWT / Refresh Token |
+| Password hashing | Argon2id |
+| Sistema operativo | Debian 13 |
+| Gestão do serviço | systemd |
+| Testes | pytest |
+| Controlo de versões | Git / GitHub |
+
+## Infraestrutura
+
+O servidor VCCChat é executado numa infraestrutura
+Linux privada, utilizando uma arquitetura leve
+e otimizada para hardware com recursos limitados.
+
+A arquitetura atual não necessita de Docker,
+PostgreSQL ou Redis.
+
+O acesso externo através de Cloudflare Tunnel
+será implementado numa fase futura.
+
+## Executar o servidor
+
+    source .venv/bin/activate
+    python -m uvicorn Server.main:app --host 0.0.0.0 --port 8000 --workers 1
+
+## Executar testes automatizados
+
+    ./scripts/run_tests.sh
+
+Os testes utilizam uma base de dados isolada
+e um servidor temporário na porta 8001.
+
+## Teste de persistência
+
+    python scripts/test_restart_persistence.py
+
+## Validar migrações
+
+    alembic current
+    alembic heads
+    alembic check
+
+## Documentação
+
+- [API REST v0.0.4](docs/API-v0.0.4.md)
+- [Changelog](CHANGELOG.md)
+
+## Roadmap
+
+| Versão | Descrição | Estado |
+|---|---|---|
+| v0.0.1 | Infraestrutura inicial | Concluída |
+| v0.0.2 | Base de dados SQLite | Concluída |
+| v0.0.3 | Autenticação e utilizadores | Concluída |
+| v0.0.4 | Conversas e mensagens REST | Concluída |
+| v0.0.4.1 | Correção de endpoints duplicados | Concluída |
+| v0.0.5 | WebSockets e comunicação em tempo real | Planeada |
+| v0.0.6 | Presença online e indicador de escrita | Planeada |
+| v0.0.7 | Ficheiros e multimédia | Planeada |
+| v0.0.8 | Notificações | Planeada |
+| Futuro | Cloudflare Tunnel | Planeada |
+
+## Funcionalidades futuras
+
+- Comunicação em tempo real por WebSockets.
+- Suporte para múltiplos dispositivos.
+- Reconexão e sincronização automática.
+- Partilha de imagens, vídeos e documentos.
+- Mensagens de áudio.
+- Chamadas de voz e vídeo.
+- Notificações push.
+- Encriptação ponta a ponta (E2EE).
+- Aplicações cliente multiplataforma.
 
 ## Plataformas previstas
 
@@ -43,38 +131,18 @@ O projeto tem como objetivo disponibilizar uma alternativa privada às aplicaç�
 - Linux
 - macOS
 
-## Infraestrutura
-
-O servidor VCCChat será alojado num servidor Linux privado, utilizando Docker para a gestão dos serviços e Cloudflare Tunnel para disponibilizar o acesso seguro através da Internet, sem necessidade de abertura de portas no router.
-
 ## Segurança e privacidade
 
-A segurança e a privacidade são princípios fundamentais do VCCChat. O projeto prevê mecanismos de autenticação segura, comunicação encriptada, controlo de acessos e armazenamento de dados em infraestrutura própria.
+A segurança e a privacidade são princípios
+fundamentais do VCCChat.
 
-## Objetivos do projeto
+O projeto utiliza mecanismos de autenticação,
+controlo de acessos e armazenamento de dados
+em infraestrutura própria.
 
-- Independência de plataformas de comunicação proprietárias.
-- Controlo sobre a infraestrutura e os dados.
-- Arquitetura modular e extensível.
-- Suporte multiplataforma.
-- Redução dos custos de infraestrutura.
-- Distribuição automatizada de aplicações versionadas e assinadas.
-
-## Estado do projeto
-
-🚧 Em desenvolvimento — Fase inicial.
-
-As funcionalidades e tecnologias apresentadas correspondem à arquitetura e aos objetivos previstos, podendo evoluir durante o desenvolvimento.
+A comunicação externa encriptada e a encriptação
+ponta a ponta serão implementadas em fases futuras.
 
 ---
 
 **VCCChat — Private. Secure. Connected.**
-
-## Version 0.0.4
-
-Private and group conversations, REST messaging,
-cursor pagination, delivery and read receipts,
-and soft message deletion.
-
-See [API documentation](docs/API-v0.0.4.md)
-and [Changelog](CHANGELOG.md).

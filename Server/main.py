@@ -20,7 +20,7 @@ from Server.api.conversations import router as conversations_router
 from Server.api.messages import router as messages_router
 
 APP_NAME = "VCCChat Server"
-APP_VERSION = "0.0.4"
+APP_VERSION = "0.0.4.1"
 
 
 @asynccontextmanager

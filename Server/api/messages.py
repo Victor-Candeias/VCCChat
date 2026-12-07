@@ -208,67 +208,10 @@ from Server.services.message import (
 )
 
 
-@router.post(
-    "/messages/{message_id}/delivered",
-    response_model=MessageStatusResponse
-)
-async def confirm_message_delivery(
-    message_id: str,
-
-    current_user: User = Depends(
-        get_current_user
-    ),
-
-    db: AsyncSession = Depends(get_db)
-):
-
-    return await mark_message_delivered(
-        db,
-        message_id,
-        current_user.id
-    )
 
 
-@router.post(
-    "/messages/{message_id}/read",
-    response_model=MessageStatusResponse
-)
-async def confirm_message_read(
-    message_id: str,
-
-    current_user: User = Depends(
-        get_current_user
-    ),
-
-    db: AsyncSession = Depends(get_db)
-):
-
-    return await mark_message_read(
-        db,
-        message_id,
-        current_user.id
-    )
 
 
-@router.get(
-    "/messages/{message_id}/status",
-    response_model=list[MessageStatusResponse]
-)
-async def read_message_status(
-    message_id: str,
-
-    current_user: User = Depends(
-        get_current_user
-    ),
-
-    db: AsyncSession = Depends(get_db)
-):
-
-    return await get_message_statuses(
-        db,
-        message_id,
-        current_user.id
-    )
 
 
 from Server.services.message import (
