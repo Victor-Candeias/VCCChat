@@ -420,13 +420,15 @@ async def acknowledge_message(
     message_id: str,
     user_id: str,
     mark_as_read: bool = False
-) -> MessageStatusResponse:
+) -> tuple[MessageStatusResponse, bool]:
 
     status = await require_message_recipient(
         db,
         message_id,
         user_id
     )
+
+    status_id = status.id
 
     now = datetime.now(timezone.utc)
 
@@ -444,23 +446,37 @@ async def acknowledge_message(
             now
         )
 
+        transition = MessageStatus.read_at.is_(None)
+
+    else:
+
+        transition = MessageStatus.delivered_at.is_(None)
+
+    valid_membership = (
+        select(ConversationMember.id)
+        .join(
+            Message,
+            Message.conversation_id
+                == ConversationMember.conversation_id
+        )
+        .where(
+            Message.id == message_id,
+            Message.deleted_at.is_(None),
+            ConversationMember.user_id == user_id
+        )
+        .exists()
+    )
+
+    conditions = (
+        MessageStatus.id == status_id,
+        valid_membership
+    )
+
     statement = (
         update(MessageStatus)
         .where(
-            MessageStatus.id == status.id,
-
-            select(ConversationMember.id)
-            .join(
-                Message,
-                Message.conversation_id
-                    == ConversationMember.conversation_id
-            )
-            .where(
-                Message.id == message_id,
-                Message.deleted_at.is_(None),
-                ConversationMember.user_id == user_id
-            )
-            .exists()
+            *conditions,
+            transition
         )
         .values(**values)
         .returning(MessageStatus)
@@ -471,14 +487,26 @@ async def acknowledge_message(
 
     updated = result.scalar_one_or_none()
 
-    if updated is None:
+    changed = updated is not None
 
-        await db.rollback()
+    if not changed:
 
-        raise HTTPException(
-            status_code=409,
-            detail="Message acknowledgement conflict"
+        result = await db.execute(
+            select(MessageStatus)
+            .where(*conditions)
+            .execution_options(populate_existing=True)
         )
+
+        updated = result.scalar_one_or_none()
+
+        if updated is None:
+
+            await db.rollback()
+
+            raise HTTPException(
+                status_code=409,
+                detail="Message acknowledgement conflict"
+            )
 
     response = MessageStatusResponse.model_validate(
         updated
@@ -486,14 +514,14 @@ async def acknowledge_message(
 
     await db.commit()
 
-    return response
+    return response, changed
 
 
 async def mark_message_delivered(
     db: AsyncSession,
     message_id: str,
     user_id: str
-) -> MessageStatusResponse:
+) -> tuple[MessageStatusResponse, bool]:
 
     return await acknowledge_message(
         db,
@@ -507,7 +535,7 @@ async def mark_message_read(
     db: AsyncSession,
     message_id: str,
     user_id: str
-) -> MessageStatusResponse:
+) -> tuple[MessageStatusResponse, bool]:
 
     return await acknowledge_message(
         db,
@@ -555,7 +583,7 @@ async def delete_message(
     db: AsyncSession,
     message_id: str,
     user_id: str
-) -> MessageResponse:
+) -> tuple[MessageResponse, bool]:
 
     message = await require_message(
         db,
@@ -572,45 +600,59 @@ async def delete_message(
 
     now = datetime.now(timezone.utc)
 
+    valid_membership = (
+        select(ConversationMember.id)
+        .where(
+            ConversationMember.conversation_id
+                == Message.conversation_id,
+
+            ConversationMember.user_id == user_id
+        )
+        .correlate(Message)
+        .exists()
+    )
+
+    conditions = (
+        Message.id == message_id,
+        Message.sender_id == user_id,
+        valid_membership
+    )
+
     statement = (
         update(Message)
         .where(
-            Message.id == message_id,
-            Message.sender_id == user_id,
-
-            select(ConversationMember.id)
-            .where(
-                ConversationMember.conversation_id
-                    == Message.conversation_id,
-
-                ConversationMember.user_id == user_id
-            )
-            .exists()
+            *conditions,
+            Message.deleted_at.is_(None)
         )
-        .values(
-            deleted_at=func.coalesce(
-                Message.deleted_at,
-                now
-            )
-        )
+        .values(deleted_at=now)
         .returning(Message)
-        .execution_options(
-            populate_existing=True
-        )
+        .execution_options(populate_existing=True)
     )
 
     result = await db.execute(statement)
 
     deleted_message = result.scalar_one_or_none()
 
-    if deleted_message is None:
+    changed = deleted_message is not None
 
-        await db.rollback()
+    if not changed:
 
-        raise HTTPException(
-            status_code=409,
-            detail="Message deletion conflict"
+        result = await db.execute(
+            select(Message)
+            .where(*conditions)
+            .execution_options(populate_existing=True)
         )
+
+        deleted_message = result.scalar_one_or_none()
+
+        if deleted_message is None:
+
+            await db.rollback()
+
+            raise HTTPException(
+                status_code=409,
+                detail="Message deletion conflict"
+            )
 
     response = serialize_message(
         deleted_message
@@ -618,4 +660,4 @@ async def delete_message(
 
     await db.commit()
 
-    return response
+    return response, changed

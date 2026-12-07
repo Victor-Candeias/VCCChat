@@ -16,7 +16,10 @@ from Server.models.conversation_member import (
     ConversationMember
 )
 
-from Server.schemas.message import MessageResponse
+from Server.schemas.message import (
+    MessageResponse,
+    MessageStatusResponse
+)
 
 from Server.realtime.connection_manager import (
     Connection,
@@ -55,7 +58,10 @@ async def get_message_recipient_ids(
 
 async def can_receive_message(
     connection: Connection,
-    message: MessageResponse
+    message: MessageResponse,
+    *,
+    allow_deleted: bool = False,
+    status_user_id: str | None = None
 ) -> bool:
 
     if not connection.active:
@@ -66,6 +72,14 @@ async def can_receive_message(
 
     if connection.expires_at is None:
         return False
+
+    if status_user_id is not None:
+
+        if connection.user_id not in (
+            message.sender_id,
+            status_user_id
+        ):
+            return False
 
     now = time.time()
 
@@ -111,7 +125,11 @@ async def can_receive_message(
 
                 Message.id == message.id,
 
-                Message.deleted_at.is_(None),
+                (
+                    Message.deleted_at.is_not(None)
+                    if allow_deleted
+                    else Message.deleted_at.is_(None)
+                ),
 
                 or_(
                     Message.sender_id
@@ -187,6 +205,143 @@ async def publish_message_created(
 
         logger.exception(
             "Message event publication failed: message=%s",
+            message.id
+        )
+
+        return 0
+
+
+async def publish_message_status(
+    manager: ConnectionManager,
+    status: MessageStatusResponse,
+    event_type: EventType
+) -> int:
+
+    try:
+
+        if event_type not in (
+            EventType.MESSAGE_DELIVERED,
+            EventType.MESSAGE_READ
+        ):
+            raise ValueError("Invalid status event type")
+
+        async with AsyncSessionLocal() as db:
+
+            message = await db.get(
+                Message,
+                status.message_id
+            )
+
+            if (
+                message is None
+                or message.deleted_at is not None
+            ):
+                return 0
+
+            message_response = (
+                MessageResponse.model_validate(
+                    message
+                )
+            )
+
+        recipient_ids = {
+            message_response.sender_id,
+            status.user_id
+        }
+
+        event = create_event(
+            event_type,
+            status.model_dump(mode="json")
+        )
+
+        async def authorize(
+            connection: Connection
+        ) -> bool:
+
+            return await can_receive_message(
+                connection,
+                message_response,
+                status_user_id=status.user_id
+            )
+
+        sent_count = await manager.send_to_users(
+            recipient_ids,
+            event,
+            authorize=authorize
+        )
+
+        logger.debug(
+            "Status event published: message=%s type=%s devices=%s",
+            status.message_id,
+            event_type.value,
+            sent_count
+        )
+
+        return sent_count
+
+    except Exception:
+
+        logger.exception(
+            "Message status publication failed: message=%s",
+            status.message_id
+        )
+
+        return 0
+
+
+async def publish_message_deleted(
+    manager: ConnectionManager,
+    message: MessageResponse
+) -> int:
+
+    try:
+
+        if message.deleted_at is None:
+            return 0
+
+        recipient_ids = (
+            await get_message_recipient_ids(message)
+        )
+
+        payload = message.model_dump(mode="json")
+
+        # Never expose deleted message content.
+
+        payload["content"] = None
+
+        event = create_event(
+            EventType.MESSAGE_DELETED,
+            payload
+        )
+
+        async def authorize(
+            connection: Connection
+        ) -> bool:
+
+            return await can_receive_message(
+                connection,
+                message,
+                allow_deleted=True
+            )
+
+        sent_count = await manager.send_to_users(
+            recipient_ids,
+            event,
+            authorize=authorize
+        )
+
+        logger.debug(
+            "Deletion event published: message=%s devices=%s",
+            message.id,
+            sent_count
+        )
+
+        return sent_count
+
+    except Exception:
+
+        logger.exception(
+            "Message deletion publication failed: message=%s",
             message.id
         )
 
