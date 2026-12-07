@@ -221,3 +221,15 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# VCCChat SQLite database files
+/Server/data/*.db
+/Server/data/*.db-wal
+/Server/data/*.db-shm
+/Server/data/*.db-journal
+/Server/data/*.db-*
+
+# Python automated tests
+.pytest_cache/
+.coverage
+htmlcov/

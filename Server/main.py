@@ -43,8 +43,6 @@ app = FastAPI(
 
 app.include_router(auth_router)
 app.include_router(users_router)
-app.include_router(auth_router)
-app.include_router(users_router)
 app.include_router(conversations_router)
 
 @app.get("/")

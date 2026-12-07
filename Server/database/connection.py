@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 from sqlalchemy import event
@@ -13,7 +14,19 @@ DATA_DIR = BASE_DIR / "data"
 
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 
-DATABASE_PATH = DATA_DIR / "vccchat.db"
+DEFAULT_DATABASE_PATH = DATA_DIR / "vccchat.db"
+
+DATABASE_PATH = Path(
+    os.getenv(
+        "VCCCHAT_DATABASE_PATH",
+        str(DEFAULT_DATABASE_PATH)
+    )
+).expanduser().resolve()
+
+DATABASE_PATH.parent.mkdir(
+    parents=True,
+    exist_ok=True
+)
 
 DATABASE_URL = f"sqlite+aiosqlite:///{DATABASE_PATH}"
 
@@ -35,6 +48,7 @@ class Base(DeclarativeBase):
 
 @event.listens_for(engine.sync_engine, "connect")
 def configure_sqlite(dbapi_connection, connection_record):
+
     cursor = dbapi_connection.cursor()
 
     cursor.execute("PRAGMA journal_mode=WAL")
@@ -45,11 +59,13 @@ def configure_sqlite(dbapi_connection, connection_record):
 
 
 async def get_db():
+
     async with AsyncSessionLocal() as session:
         yield session
 
 
 async def init_db():
+
     from sqlalchemy import text
 
     async with engine.connect() as conn:
@@ -57,4 +73,5 @@ async def init_db():
 
 
 async def close_db():
+
     await engine.dispose()
