@@ -19,6 +19,7 @@ from Server.api.users import router as users_router
 from Server.api.conversations import router as conversations_router
 from Server.api.messages import router as messages_router
 from Server.api.websocket import router as websocket_router
+from Server.api.sync import router as sync_router
 from Server.realtime import ConnectionManager
 from Server.realtime.heartbeat import HeartbeatSettings
 
@@ -59,6 +60,7 @@ app.include_router(users_router)
 app.include_router(conversations_router)
 app.include_router(messages_router)
 app.include_router(websocket_router)
+app.include_router(sync_router)
 
 @app.get("/")
 async def root():
