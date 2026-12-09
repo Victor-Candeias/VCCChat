@@ -22,6 +22,7 @@
 - Database migration c62a4f901bde.
 - Cryptography dependency.
 - Persistent synchronization technical documentation.
+- Client synchronization and reconnection contract.
 
 ### Security
 
@@ -64,7 +65,8 @@
 
 ### Deferred
 
-- Final client reconnection contract.
+- Python reference client implementation.
+- Client reconnection integration tests.
 - Additional security and privacy review.
 - Concurrency and performance evaluation.
 - Multiple-worker architecture.

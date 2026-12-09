@@ -69,6 +69,16 @@ Suite de testes: 490 testes automatizados aprovados em 2026-12-09.
 
 A versão estável continua a ser a v0.0.4.1.
 
+### Fase 6.3 - Reconexão e sincronização do cliente
+
+Estado: Em desenvolvimento.
+
+- Contrato de sincronização definido.
+- Cliente de referência Python planeado.
+- Persistência local SQLite.
+- Reconexão automática e recuperação incremental.
+- Validação antes da integração Android.
+
 ## Arquitetura atual
 
 | Componente | Tecnologia |
@@ -126,6 +136,7 @@ e um servidor temporário na porta 8001.
 
 - [API REST v0.0.4](docs/API-v0.0.4.md)
 - [Sincronização incremental v0.0.5](docs/SYNC-v0.0.5.md)
+- [Contrato de sincronização do cliente v0.0.5](docs/CLIENT-SYNC-v0.0.5.md)
 - [Changelog](CHANGELOG.md)
 
 ## Roadmap
