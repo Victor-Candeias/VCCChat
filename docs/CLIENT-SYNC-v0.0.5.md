@@ -414,7 +414,7 @@ A regressão integral dos 693 testes permanece pendente.
 
 ### Ponto 60 - Sincronização inicial completa
 
-Estado: Em desenvolvimento.
+Estado: Implementado e validado por testes automatizados.
 
 #### Ponto 60.1 - Cliente HTTP REST assíncrono
 
@@ -446,7 +446,8 @@ Os testes REST utilizam um transporte HTTP simulado.
 A integração REST de autenticação foi posteriormente
 validada no ponto 60.2.
 
-A integração do motor de sincronização permanece pendente.
+A integração do motor de sincronização foi posteriormente
+validada no ponto 60.3.
 
 #### Ponto 60.2 - Autenticação e gestão de sessões
 
@@ -491,11 +492,30 @@ A regressão global dos 795 testes permanece pendente.
 
 #### Ponto 60.3 - Motor de sincronização inicial
 
-Estado: Pendente.
+Estado: Implementado e validado por testes automatizados.
 
-O motor deverá utilizar a sessão autenticada,
-a conta local, o transporte REST e as operações
-atómicas de persistência já implementadas.
+O motor utiliza a sessão autenticada, a conta local,
+o transporte REST e as operações atómicas de persistência.
+
+Componentes:
+
+- Client/sync.py
+- Client/sync_models.py
+- Client/auth.py
+- Client/storage.py
+- tests/client/test_sync.py
+- tests/client/test_sync_models.py
+- tests/client/test_sync_integration.py
+
+Resultados de 2026-12-09:
+
+- 209 novos testes.
+- 8 testes de integração real da sincronização.
+- 514 testes do cliente aprovados.
+- 1004 testes globais recolhidos sem erros.
+- Regressão integral do servidor e cliente pendente.
+
+A implementação técnica encontra-se na secção 24.
 
 ### Roadmap restante da Fase 6.3
 
@@ -1072,6 +1092,388 @@ para cada plataforma.
 
 O motor de sincronização e a interface gráfica
 deverão respeitar o ciclo de vida da sessão autenticada.
+
+Esta validação não constitui uma auditoria completa
+de segurança.
+
+## 24. Motor de sincronização inicial
+
+### 24.1. Objetivo
+
+O motor de sincronização inicial recupera as conversas,
+mensagens e estados autorizados do utilizador autenticado.
+
+Os dados recuperados são persistidos numa única transação
+SQLite, juntamente com o checkpoint e a revisão local.
+
+O núcleo funcional é independente da interface gráfica
+Desktop e das implementações internas do servidor.
+
+### 24.2. Componentes
+
+| Componente | Responsabilidade |
+|---|---|
+| RestClient | Comunicação HTTP REST assíncrona |
+| AuthClient | Identidade, sessão e associação à conta local |
+| SyncPage | Validação de páginas REST |
+| FullSnapshot | Dados completos aguardando persistência |
+| SyncClient | Recolha e validação de dados REST |
+| SyncEngine | Coordenação da sincronização autenticada |
+| LocalStorage | Persistência SQLite atómica |
+| SyncCheckpoint | Identificação da conta, cursor e revisão |
+
+### 24.3. Contrato REST
+
+O SyncClient utiliza os seguintes endpoints autenticados:
+
+| Método | Endpoint |
+|---|---|
+| GET | /api/v1/sync/checkpoint |
+| GET | /api/v1/sync/conversations |
+| GET | /api/v1/sync/conversations/{conversation_id}/messages |
+
+A paginação utiliza o tamanho configurado em
+ClientConfig.page_size, entre 1 e 100.
+
+Os cursores de checkpoint são opacos.
+Não devem ser interpretados como números, nem ordenados
+lexicograficamente para determinar progresso.
+
+Os cursores de paginação de conversas e mensagens
+são diferentes dos checkpoints de sincronização.
+
+### 24.4. Validação das respostas
+
+As respostas REST são validadas antes de serem
+entregues ao armazenamento local.
+
+São verificados:
+
+- Campos obrigatórios.
+- Tipos de dados.
+- Identificadores UUID.
+- Timestamps ISO.
+- Limites de paginação.
+- Ordenação e progressão das páginas.
+- Correspondência dos cursores de continuação.
+- Identificadores duplicados.
+- Associação das mensagens à conversa correta.
+- Associação dos estados à mensagem correta.
+- Coerência dos estados de entrega e leitura.
+- Ausência de conteúdo nas mensagens eliminadas.
+
+Os timestamps utilizados na ordenação das mensagens
+são normalizados para UTC durante a comparação.
+
+Os valores originais validados são preservados
+nos dados entregues à persistência.
+
+### 24.5. Interface do SyncClient
+
+    sync = SyncClient(rest)
+
+    checkpoint = await sync.get_checkpoint(
+        access_token=access_token
+    )
+
+    conversations = await sync.list_conversations(
+        access_token=access_token
+    )
+
+    messages = await sync.list_messages(
+        conversation_id=conversation_id,
+        access_token=access_token
+    )
+
+    snapshot = await sync.collect_snapshot(
+        access_token=access_token
+    )
+
+O SyncClient não gere sessões autenticadas,
+não escreve no SQLite e não renova tokens.
+
+### 24.6. Construção do snapshot
+
+A recolha segue esta ordem:
+
+1. Obter o checkpoint do servidor.
+2. Recuperar todas as páginas de conversas.
+3. Recuperar todas as páginas de mensagens de cada conversa.
+4. Validar mensagens, estados e identificadores globais.
+5. Construir o FullSnapshot.
+
+O modelo contém:
+
+    FullSnapshot(
+        checkpoint_cursor=checkpoint_cursor,
+        snapshots=[
+            {
+                "conversation": conversation,
+                "messages": [
+                    {
+                        "message": message,
+                        "statuses": statuses
+                    }
+                ]
+            }
+        ]
+    )
+
+A obtenção do checkpoint antes da recolha permite
+recuperar posteriormente alterações ocorridas
+durante a sincronização inicial.
+
+O snapshot não corresponde necessariamente a uma
+única transação de leitura do servidor.
+
+### 24.7. Motor de sincronização
+
+Exemplo de utilização dentro de uma função assíncrona:
+
+    from Client.auth import AuthClient
+    from Client.rest import RestClient
+    from Client.sync import SyncEngine
+
+    async with RestClient(config) as rest:
+
+        auth = AuthClient(
+            rest,
+            persist_local_account=True
+        )
+
+        await auth.login(username, password)
+
+        try:
+
+            engine = SyncEngine(rest, auth)
+
+            checkpoint = await engine.full_sync()
+
+        finally:
+
+            await auth.logout()
+
+O SyncEngine requer uma sessão autenticada válida
+e associada a uma conta SQLite local.
+
+O transporte REST deve corresponder ao utilizado
+na autenticação.
+
+A operação full_sync devolve um SyncCheckpoint
+com a conta local, o cursor confirmado e a revisão.
+
+### 24.8. Persistência atómica
+
+O SyncEngine executa as seguintes operações:
+
+1. Adquirir a sessão autenticada protegida.
+2. Confirmar a associação à conta SQLite.
+3. Ler o checkpoint e a revisão atualmente persistidos.
+4. Recolher o snapshot através do SyncClient.
+5. Confirmar novamente a associação à conta local.
+6. Verificar a validade temporal do access token.
+7. Aplicar o snapshot através de apply_full_snapshot.
+8. Devolver o checkpoint persistido.
+
+A cache anterior não é substituída durante a
+recolha REST.
+
+Conversas ausentes do snapshot são removidas
+durante a transação de reconciliação.
+
+A persistência das conversas, mensagens, estados,
+cursor e revisão é atómica.
+
+A revisão persistente protege contra conflitos
+concorrentes e situações ABA.
+
+### 24.9. Concorrência e sessão autenticada
+
+O método AuthClient.local_session utiliza o bloqueio
+assíncrono da autenticação.
+
+A sessão é capturada antes de aguardar pelo bloqueio
+e novamente verificada após a sua aquisição.
+
+Uma operação em espera é rejeitada quando
+a sessão autenticada foi substituída.
+
+A proteção abrange:
+
+- Logout seguido de login do mesmo utilizador.
+- Logout seguido de login de outro utilizador.
+- Sincronizações concorrentes.
+- Cancelamento de operações em espera.
+- Remoção da conta local durante a recolha.
+
+O bloqueio não é reentrante.
+
+Não se deve executar login ou logout dentro
+do contexto protegido por local_session.
+
+O logout pode aguardar pela conclusão ou pelo
+cancelamento da sincronização ativa.
+
+A associação à sessão ocorre quando a operação
+assíncrona começa a executar.
+
+O futuro controlador da aplicação deverá também
+impedir tarefas antigas de serem iniciadas após
+uma mudança de utilizador.
+
+### 24.10. Falhas e cancelamento
+
+Falhas HTTP, erros de transporte, respostas inválidas
+ou conflitos de revisão interrompem a sincronização.
+
+Não são aplicados snapshots parciais.
+
+Uma resposta HTTP 404 durante a recolha de mensagens
+interrompe a sincronização completa.
+
+A conversa não é interpretada automaticamente
+como uma conversa vazia.
+
+O cancelamento antes do COMMIT preserva a transação
+anterior quando a nova transação ainda não foi confirmada.
+
+O cancelamento depois do COMMIT pode deixar os novos
+dados corretamente persistidos.
+
+Uma exceção de cancelamento não garante rollback.
+
+Em caso de resultado transacional incerto,
+o controlador deverá consultar novamente o checkpoint
+e a revisão persistidos antes de continuar.
+
+### 24.11. Segurança e privacidade
+
+Os access e refresh tokens permanecem em memória.
+
+Os campos sensíveis dos modelos AuthSession,
+SessionTokens, SyncPage, FullSnapshot e SyncCheckpoint
+são excluídos das respetivas representações repr.
+
+As validações de sessão e conta local reduzem
+o risco de operações executadas no contexto errado.
+
+A proteção por repr não impede exposição por:
+
+- Serialização explícita.
+- Inspeção de memória.
+- Tracebacks com variáveis locais.
+- Logging de pedidos e URLs.
+
+A cache SQLite não é encriptada.
+
+O logout não elimina automaticamente a cache local.
+
+A futura interface deverá controlar a apresentação
+dos dados em função da sessão e das permissões atuais.
+
+### 24.12. Testes automatizados
+
+Distribuição dos 209 novos testes do ponto 60.3:
+
+| Categoria | Testes |
+|---|---:|
+| Modelos de sincronização | 104 |
+| Obtenção do checkpoint | 18 |
+| Paginação de conversas | 18 |
+| Paginação de mensagens e estados | 27 |
+| Construção de snapshots | 11 |
+| Persistência atómica | 10 |
+| Concorrência e recuperação | 8 |
+| Cancelamento no limite do COMMIT | 2 |
+| Integração real de sincronização | 8 |
+| Reforço da segurança da sessão e checkpoint | 3 |
+| Total | 209 |
+
+Os testes unitários de comunicação utilizam
+httpx.MockTransport.
+
+Os testes do motor utilizam SQLite real e temporário.
+
+Os oito testes de integração real validam:
+
+1. Conta sem conversas.
+2. Paginação de conversas e mensagens.
+3. Estados de entrega.
+4. Estados de leitura.
+5. Mensagens eliminadas.
+6. Isolamento entre contas.
+7. Remoção de conversas após perda de permissões.
+8. Recuperação de eventos posteriores ao checkpoint.
+
+Executar a integração real:
+
+    ./scripts/run_tests.sh tests/client/test_sync_integration.py -v
+
+Executar a regressão integral do cliente:
+
+    ./scripts/run_tests.sh tests/client/ -q
+
+Recolher todos os testes:
+
+    ./scripts/run_tests.sh tests/ --collect-only -q
+
+### 24.13. Resultados da validação
+
+Validação realizada em 2026-12-09:
+
+| Validação | Resultado |
+|---|---|
+| Novos testes de segurança | 3 aprovados |
+| Regressão SQLite | 108 aprovados |
+| Regressão REST, autenticação e sincronização | 293 aprovados |
+| Regressão integral do cliente | 514 aprovados |
+| Tempo da regressão do cliente | 101.20 segundos |
+| Testes do servidor recolhidos | 490 |
+| Total global recolhido | 1004 |
+| Tempo da recolha global | 4.15 segundos |
+| Erros de recolha | 0 |
+| Integridade SQLite | OK |
+| Compilação Python | OK |
+| Dependências | OK |
+| Alembic head do servidor | c62a4f901bde |
+| Produção v0.0.4.1 | Ativa e saudável |
+
+O ambiente temporário utilizou exclusivamente
+a porta 8001 e bases de dados isoladas.
+
+O processo de produção manteve-se inalterado.
+
+A execução conjunta dos 1004 testes permanece pendente
+até à regressão integral prevista no ponto 68.
+
+### 24.14. Limitações e próximos passos
+
+A sincronização inicial utiliza recolha sequencial
+e mantém os snapshots completos em memória.
+
+Ainda não existem limites globais de tamanho
+dos snapshots ou duração da operação completa.
+
+O checkpoint persistido permite recuperar alterações
+posteriores através do feed incremental do servidor.
+
+A recuperação incremental automática ainda
+não está implementada no cliente.
+
+A conclusão de full_sync não significa que
+o cliente possa transitar diretamente para ONLINE.
+
+Permanecem pendentes:
+
+- Ponto 61: sincronização incremental automática.
+- Ponto 62: WebSockets e heartbeat.
+- Ponto 63: reconexão e backoff.
+- Ponto 64: renovação automática JWT.
+- Ponto 65: recuperação de cursores inválidos ou expirados.
+- Ponto 66: reconciliação de permissões e participantes.
+- Ponto 67: testes de desconexão e recuperação.
+- Ponto 68: regressão integral.
+- Ponto 69: documentação final da Fase 6.3.
 
 Esta validação não constitui uma auditoria completa
 de segurança.

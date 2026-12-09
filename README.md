@@ -104,11 +104,23 @@ Estado: Em desenvolvimento.
 - Revogação de access e refresh tokens validada.
 - 66 novos testes de autenticação e segurança aprovados.
 - 10 testes de integração REST real aprovados.
-- 305 testes automatizados do cliente aprovados.
-- Suite global com 795 testes identificados.
-- Sincronização inicial completa em desenvolvimento.
+- Motor de sincronização inicial implementado e validado.
+- Modelos de validação das respostas REST de sincronização.
+- Obtenção de checkpoints opacos do servidor.
+- Paginação completa de conversas e mensagens.
+- Recuperação de estados de entrega, leitura e mensagens eliminadas.
+- Construção de snapshots completos.
+- Persistência atómica de snapshots, cursores e revisões.
+- Proteção contra conflitos de sincronização e duplicações.
+- Serialização de sincronizações na sessão autenticada.
+- Proteção contra mudanças de sessão durante operações em espera.
+- Validação de rollback e cancelamento antes e depois do COMMIT.
+- 8 testes de integração real da sincronização inicial aprovados.
+- 209 novos testes do motor de sincronização inicial aprovados.
+- 514 testes automatizados do cliente aprovados.
+- Suite global com 1004 testes identificados.
 - Renovação automática de JWT, reconexão e recuperação incremental planeadas.
-- Regressão integral dos 795 testes pendente.
+- Regressão integral dos 1004 testes pendente.
 
 #### Arquitetura das aplicações cliente
 
@@ -186,10 +198,17 @@ Recolher todos os testes no ambiente isolado:
 
     ./scripts/run_tests.sh tests/ --collect-only -q
 
-A regressão do cliente realizada em 2026-12-09
-confirmou 305 testes aprovados em 47.99 segundos.
+Executar a integração real da sincronização inicial:
 
-A recolha global confirmou 795 testes sem erros.
+    ./scripts/run_tests.sh tests/client/test_sync_integration.py -v
+
+A regressão do cliente realizada em 2026-12-09
+confirmou 514 testes aprovados em 101.20 segundos.
+
+A recolha global confirmou 1004 testes sem erros,
+incluindo 490 testes do servidor e 514 testes do cliente.
+
+A execução conjunta da suite global permanece pendente.
 
 ## Teste de persistência
 

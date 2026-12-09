@@ -58,6 +58,17 @@
 - Serialized authentication lifecycle operations.
 - Best-effort remote session cleanup after failed authentication.
 - Real REST authentication integration tests.
+- REST synchronization response models and validation.
+- Opaque server checkpoint retrieval.
+- Complete conversation and message pagination.
+- Message delivery, read status and tombstone recovery.
+- FullSnapshot model for complete synchronization data.
+- SyncClient full snapshot collection.
+- SyncEngine authenticated initial synchronization.
+- Atomic persistence of snapshots, cursors and revisions.
+- Initial synchronization concurrency and cancellation tests.
+- Eight real server synchronization integration tests.
+- Initial synchronization technical documentation.
 
 ### Security
 
@@ -84,11 +95,21 @@
 - Read-only public REST client configuration.
 - Authentication isolation across different servers.
 - Access and refresh token revocation integration coverage.
+- Authenticated session locking during full synchronization.
+- Rejection of synchronization requests after session replacement.
+- Local account and authentication transport binding validation.
+- Access token expiration validation before snapshot persistence.
+- Duplicate conversation, message and status ID detection.
+- Pagination ordering and continuation cursor validation.
+- Snapshot content and synchronization cursors excluded from repr.
+- Persistent revision conflict protection during synchronization.
 
 ### Fixed
 
 - Concurrent group administration authorization race.
 - HTTP connection reset following handled database errors.
+- Queued synchronization switching to a replacement session.
+- Accidental cursor exposure through SyncCheckpoint repr.
 
 ### Changed
 
@@ -154,6 +175,18 @@
 - Multiple-worker architecture.
 - Android client integration.
 - Cloudflare Tunnel.
+
+### Tests
+
+- Initial synchronization: 209 additional client tests.
+- Real synchronization integration: 8 tests passed.
+- Complete SQLite storage regression: 108 tests passed.
+- REST, authentication and synchronization regression: 293 tests passed.
+- Complete client regression: 514 tests passed in 101.20 seconds.
+- Global collection: 1004 tests collected in 4.15 seconds.
+- SQLite integrity checks passed.
+- Production service remained active and unchanged.
+- Complete global regression remains pending.
 
 ## [0.0.4.1] - 2026-12-07
 

@@ -2,7 +2,7 @@ import json
 import os
 
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from uuid import UUID
 
@@ -28,7 +28,7 @@ class CursorConflictError(StorageError):
 class SyncCheckpoint:
 
     account_id: int
-    cursor: str | None
+    cursor: str | None = field(repr=False)
     revision: int
 
 

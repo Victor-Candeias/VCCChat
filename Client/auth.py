@@ -1,4 +1,6 @@
 import asyncio
+
+from contextlib import asynccontextmanager
 import math
 import re
 import time
@@ -527,3 +529,63 @@ class AuthClient:
             )
 
             return True
+
+
+    @asynccontextmanager
+    async def local_session(
+        self,
+        *,
+        rest: RestClient
+    ):
+        """Hold an authenticated local session during an operation.
+
+        Bind the operation to the session present before
+        waiting for the authentication lock.
+
+        The caller must not invoke login or logout while
+        holding this non-reentrant session scope.
+        """
+
+        if rest is not self._rest:
+
+            raise AuthStateError(
+                "Authentication transport mismatch"
+            )
+
+        requested_session = self._session
+
+        async with self._lock:
+
+            session = self._session
+
+            if session is not requested_session:
+
+                raise AuthStateError(
+                    "Authentication session changed while waiting"
+                )
+
+            if (
+                session is None
+                or session.tokens.is_expired()
+            ):
+
+                raise AuthStateError(
+                    "Valid authenticated session required"
+                )
+
+            if (
+                self._storage is None
+                or session.account_id is None
+            ):
+
+                raise AuthStateError(
+                    "Authenticated local account required"
+                )
+
+            if session.server_url != rest.config.base_url:
+
+                raise AuthStateError(
+                    "Authentication server mismatch"
+                )
+
+            yield session, self._storage
