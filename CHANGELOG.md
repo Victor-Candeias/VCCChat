@@ -48,6 +48,16 @@
 - Retry-After response header support.
 - Injectable HTTP transport for automated testing.
 - Desktop client core architecture for Windows and Linux.
+- Asynchronous AuthClient authentication service.
+- Immutable SessionTokens, AuthenticatedUser and AuthSession models.
+- REST login and logout operations.
+- Authenticated identity verification through the users/me endpoint.
+- Monotonic access token expiration tracking.
+- Optional authenticated local SQLite account binding.
+- Local account and checkpoint preservation after relogin.
+- Serialized authentication lifecycle operations.
+- Best-effort remote session cleanup after failed authentication.
+- Real REST authentication integration tests.
 
 ### Security
 
@@ -66,6 +76,14 @@
 - Environment proxy configuration disabled.
 - Generic REST error messages without response bodies.
 - Rejection of malformed JSON and non-object responses.
+- In-memory access and refresh token management.
+- No intentional client-side persistence of passwords or tokens.
+- Sensitive authentication fields excluded from model representations.
+- Authenticated identity mismatch rejection.
+- Local session cleanup before remote logout.
+- Read-only public REST client configuration.
+- Authentication isolation across different servers.
+- Access and refresh token revocation integration coverage.
 
 ### Fixed
 
@@ -103,7 +121,19 @@
 - Complete client suite: 239 tests passed in 23.31 seconds.
 - Full isolated collection: 729 tests without errors.
 - Full isolated collection time: 3.83 seconds.
-- Full 729-test regression pending.
+- Authentication session models: 25 additional tests passed.
+- AuthClient lifecycle: 13 additional tests passed.
+- Local account binding: 7 additional tests passed.
+- Authentication robustness: 8 additional tests passed.
+- Real REST authentication integration: 10 additional tests passed in 23.16 seconds.
+- REST configuration and server isolation: 3 additional tests passed.
+- Total authentication and security additions: 66 tests.
+- REST and authentication regression: 92 tests passed.
+- SQLite storage regression: 108 tests passed.
+- Complete client regression: 305 tests passed in 47.99 seconds.
+- Full isolated collection: 795 tests without errors.
+- Full isolated collection time: 3.91 seconds.
+- Full 795-test regression pending.
 - Regression date: 2026-12-09.
 - Test execution time: 1509.77 seconds.
 - SQLite integrity check passed.
@@ -113,8 +143,10 @@
 ### Deferred
 
 - Complete client synchronization engine.
-- REST integration against the isolated server.
+- REST synchronization engine integration against the isolated server.
 - Automatic JWT refresh and reconnection.
+- Platform-specific secure credential persistence.
+- Local cache encryption and graphical interface access control.
 - Desktop graphical interface using PySide6 (Qt).
 - Client reconnection integration tests.
 - Additional security and privacy review.

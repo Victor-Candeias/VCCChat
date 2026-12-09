@@ -59,11 +59,16 @@ class RestClient:
         transport: httpx.AsyncBaseTransport | None = None
     ):
 
-        self.config = config
+        self._config = config
 
         self._transport = transport
 
         self._client: httpx.AsyncClient | None = None
+
+    @property
+    def config(self) -> ClientConfig:
+
+        return self._config
 
     async def __aenter__(self):
 

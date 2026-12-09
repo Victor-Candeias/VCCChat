@@ -91,11 +91,24 @@ Estado: Em desenvolvimento.
 - Gestão de timeouts e erros de comunicação.
 - Autenticação HTTP Bearer.
 - 36 testes específicos do cliente REST aprovados.
-- 239 testes automatizados do cliente aprovados.
-- Suite global com 729 testes identificados.
+- Serviço de autenticação AuthClient implementado.
+- Modelos imutáveis de utilizador, tokens e sessão.
+- Login e logout assíncronos.
+- Confirmação da identidade através de REST.
+- Gestão de tokens exclusivamente em memória.
+- Associação opcional da sessão à conta SQLite local.
+- Preservação da cache e checkpoint após novo login.
+- Serialização de operações de autenticação.
+- Isolamento de sessões por servidor e utilizador.
+- Configuração do transporte REST apenas de leitura.
+- Revogação de access e refresh tokens validada.
+- 66 novos testes de autenticação e segurança aprovados.
+- 10 testes de integração REST real aprovados.
+- 305 testes automatizados do cliente aprovados.
+- Suite global com 795 testes identificados.
 - Sincronização inicial completa em desenvolvimento.
-- Reconexão automática e recuperação incremental planeadas.
-- Regressão integral dos 729 testes pendente.
+- Renovação automática de JWT, reconexão e recuperação incremental planeadas.
+- Regressão integral dos 795 testes pendente.
 
 #### Arquitetura das aplicações cliente
 
@@ -160,6 +173,23 @@ será implementado numa fase futura.
 
 Os testes utilizam uma base de dados isolada
 e um servidor temporário na porta 8001.
+
+Executar a suite completa do cliente:
+
+    ./scripts/run_tests.sh tests/client/ -q
+
+Executar apenas a integração real de autenticação:
+
+    ./scripts/run_tests.sh tests/client/test_auth_integration.py -v
+
+Recolher todos os testes no ambiente isolado:
+
+    ./scripts/run_tests.sh tests/ --collect-only -q
+
+A regressão do cliente realizada em 2026-12-09
+confirmou 305 testes aprovados em 47.99 segundos.
+
+A recolha global confirmou 795 testes sem erros.
 
 ## Teste de persistência
 

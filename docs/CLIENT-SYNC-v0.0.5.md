@@ -6,10 +6,10 @@
 - Fase: 6.3
 - Ponto: 57
 - Data: 2026-12-09
-- Estado: Contrato definido; cliente base implementado
+- Estado: Contrato definido; cliente base e autenticação implementados
 - Cliente de referência: Python 3.13
 - Persistência local: SQLite
-- Plataforma futura: Android
+- Plataformas futuras: Desktop Windows/Linux e Android
 
 ## 2. Princípios fundamentais
 
@@ -443,14 +443,59 @@ Validações realizadas em 2026-12-09:
 
 Os testes REST utilizam um transporte HTTP simulado.
 
-A integração efetiva com os endpoints do servidor
-permanece pendente.
+A integração REST de autenticação foi posteriormente
+validada no ponto 60.2.
 
-A regressão integral dos 729 testes permanece pendente.
+A integração do motor de sincronização permanece pendente.
 
-#### Ponto 60.2 - Continuação da sincronização inicial
+#### Ponto 60.2 - Autenticação e gestão de sessões
+
+Estado: Implementado e validado por testes automatizados.
+
+Componentes:
+
+- Client/auth.py
+- Client/rest.py
+- tests/client/test_auth_models.py
+- tests/client/test_auth.py
+- tests/client/test_auth_integration.py
+
+Validações realizadas em 2026-12-09:
+
+- Modelos de autenticação: 25 testes.
+- Serviço AuthClient: 13 testes.
+- Associação à conta SQLite: 7 testes.
+- Robustez e cancelamento: 8 testes.
+- Integração REST real: 10 testes.
+- Reforço de segurança: 3 testes.
+- Total de novos testes: 66.
+- Regressão REST e autenticação: 92 testes aprovados.
+- Regressão SQLite: 108 testes aprovados.
+- Regressão completa do cliente: 305 testes aprovados.
+- Tempo da regressão do cliente: 47.99 segundos.
+- Recolha integral: 795 testes.
+- Erros de recolha: 0.
+- Tempo de recolha: 3.91 segundos.
+- Integridade SQLite: OK.
+- Compilação Python: OK.
+- Validação de dependências: OK.
+- Alembic head do servidor: c62a4f901bde.
+- Produção v0.0.4.1: ativa e saudável.
+
+Os testes de integração utilizaram exclusivamente
+o servidor temporário na porta 8001.
+
+O PID do serviço de produção manteve-se inalterado.
+
+A regressão global dos 795 testes permanece pendente.
+
+#### Ponto 60.3 - Motor de sincronização inicial
 
 Estado: Pendente.
+
+O motor deverá utilizar a sessão autenticada,
+a conta local, o transporte REST e as operações
+atómicas de persistência já implementadas.
 
 ### Roadmap restante da Fase 6.3
 
@@ -639,6 +684,10 @@ um objeto JSON válido.
 A configuração independente do cliente controla
 o endereço do servidor e os timeouts.
 
+A propriedade pública RestClient.config é apenas
+de leitura, evitando a substituição acidental
+da configuração durante o ciclo de vida do transporte.
+
 ### 21.4. Gestão de erros
 
 Hierarquia de exceções:
@@ -680,13 +729,14 @@ os testes de integração contra o servidor isolado.
 
 ### 21.6. Limitações atuais
 
-- Autenticação de alto nível ainda não implementada.
+- Autenticação de alto nível implementada no ponto 60.2.
 - Renovação automática de JWT ainda não implementada.
 - Backoff e repetição automática ainda não implementados.
-- Validação dos schemas específicos da API pendente.
+- Validação dos schemas de sincronização pendente.
 - Motor de sincronização inicial pendente.
 - Integração WebSocket pendente.
-- Testes de integração REST contra o servidor pendentes.
+- Integração REST de autenticação validada.
+- Integração REST do motor de sincronização pendente.
 
 ## 22. Arquitetura das aplicações cliente
 
@@ -753,3 +803,275 @@ são funcionalidades futuras.
 
 A prioridade atual é concluir e validar o núcleo
 funcional Python durante a Fase 6.3.
+
+
+## 23. Autenticação e gestão de sessões
+
+### 23.1. Implementação
+
+- Módulo: Client/auth.py.
+- Classe principal: AuthClient.
+- Transporte: RestClient.
+- Persistência opcional: LocalStorage.
+- Implementação independente do servidor e da GUI.
+- Operações assíncronas.
+- Serialização de login e logout através de asyncio.Lock.
+
+O AuthClient utiliza a configuração do RestClient
+para determinar o servidor e o armazenamento local.
+
+### 23.2. Modelos de autenticação
+
+SessionTokens:
+
+- access_token
+- refresh_token
+- token_type
+- expires_in
+- expires_at
+
+A expiração é calculada a partir do relógio monotónico
+e do instante de início do pedido de autenticação.
+
+O cálculo é conservador e não depende de alterações
+posteriores do relógio de calendário do sistema.
+
+AuthenticatedUser:
+
+- id
+- username
+- email
+- display_name
+- is_active
+- created_at
+
+O UUID do utilizador é validado e normalizado.
+
+AuthSession:
+
+- server_url
+- user
+- tokens
+- account_id
+
+Os modelos são dataclasses imutáveis.
+
+Os tokens e outros campos sensíveis são excluídos
+das representações textuais dos modelos.
+
+### 23.3. Interface pública
+
+    AuthClient(rest, persist_local_account=False)
+
+    await auth.login(username, password)
+    await auth.logout()
+
+    auth.session
+    auth.is_authenticated
+
+A operação login devolve uma AuthSession.
+
+A operação logout devolve True quando a revogação
+é confirmada pelo servidor e False quando não existe
+uma sessão local.
+
+Uma falha de revogação remota é comunicada
+através de uma exceção.
+
+A propriedade is_authenticated representa o estado
+local e a validade temporal do access token.
+
+Não garante que a sessão continue válida no servidor.
+
+### 23.4. Fluxo de login
+
+1. Validar as credenciais.
+2. Enviar POST /auth/login.
+3. Validar a resposta de autenticação.
+4. Verificar a expiração do access token.
+5. Obter GET /users/me.
+6. Confirmar a identidade do utilizador.
+7. Associar a conta SQLite quando configurado.
+8. Confirmar novamente a expiração do token.
+9. Disponibilizar a sessão autenticada.
+
+Os caminhos apresentados são relativos a /api/v1.
+
+A sessão não é publicada antes de terminar
+a validação da identidade e da conta local.
+
+O cliente rejeita um novo login quando já existe
+uma sessão local, mesmo que o access token tenha expirado.
+
+### 23.5. Associação à conta SQLite
+
+A integração é ativada através de:
+
+    AuthClient(rest, persist_local_account=True)
+
+A identificação da conta utiliza:
+
+- Endereço do servidor.
+- UUID confirmado do utilizador.
+
+O account_id identifica a conta na base de dados local.
+
+Uma conta previamente existente é reutilizada.
+
+O novo login não elimina conversas, mensagens
+ou checkpoints anteriormente persistidos.
+
+O logout preserva a cache local.
+
+A futura aplicação deverá impedir o acesso
+a dados de contas não autorizadas.
+
+O schema SQLite V2 mantém-se inalterado.
+
+### 23.6. Fluxo de logout
+
+1. Adquirir o mecanismo de serialização.
+2. Obter a sessão local.
+3. Limpar a referência à sessão autenticada.
+4. Enviar POST /auth/logout.
+5. Validar a confirmação do servidor.
+
+Uma falha de comunicação não restaura a sessão local.
+
+A revogação no servidor permanece por confirmar
+quando o pedido falha ou é cancelado.
+
+A revogação bem-sucedida invalida os access e refresh
+tokens associados à sessão no servidor.
+
+Outras sessões do mesmo utilizador permanecem independentes.
+
+### 23.7. Recuperação após falhas
+
+São tratados os seguintes cenários:
+
+- Credenciais inválidas.
+- Respostas de autenticação inválidas.
+- Identidade devolvida diferente da esperada.
+- Utilizador inativo.
+- Expiração do token durante o login.
+- Falhas de armazenamento local.
+- Cancelamento de tarefas assíncronas.
+- Concorrência entre login e logout.
+- Falhas de revogação remota.
+
+Quando existe um access token estruturalmente válido,
+o cliente tenta revogar uma sessão criada durante
+um login que não foi concluído com sucesso.
+
+Esta revogação é best effort e pode falhar.
+
+Não existe repetição automática de credenciais.
+
+### 23.8. Exemplo de utilização
+
+    async with RestClient(config) as rest:
+
+        auth = AuthClient(
+            rest,
+            persist_local_account=True
+        )
+
+        session = await auth.login(
+            username,
+            password
+        )
+
+        try:
+
+            account_id = session.account_id
+
+            # Utilizar a conta autenticada
+            # no futuro motor de sincronização.
+
+        finally:
+
+            await auth.logout()
+
+O transporte deve permanecer aberto durante
+as operações que necessitam de comunicação REST.
+
+A aplicação deve tratar explicitamente os erros
+de autenticação, comunicação e armazenamento.
+
+### 23.9. Testes automatizados
+
+Distribuição dos 66 novos testes:
+
+| Categoria | Testes |
+|---|---:|
+| Modelos de autenticação | 25 |
+| Serviço AuthClient | 13 |
+| Associação à conta SQLite | 7 |
+| Robustez e cancelamento | 8 |
+| Integração REST real | 10 |
+| Reforço de segurança | 3 |
+| Total | 66 |
+
+Os testes unitários de comunicação utilizam
+httpx.MockTransport.
+
+Os testes de armazenamento utilizam bases de dados
+SQLite temporárias.
+
+Os testes de integração utilizam um servidor
+real isolado em http://127.0.0.1:8001.
+
+A execução dos testes de integração requer
+o ambiente preparado por scripts/run_tests.sh.
+
+Executar a regressão do cliente:
+
+    ./scripts/run_tests.sh tests/client/ -q
+
+Resultados de 2026-12-09:
+
+- 305 testes do cliente aprovados.
+- Tempo de execução: 47.99 segundos.
+- 795 testes globais recolhidos sem erros.
+- Tempo de recolha: 3.91 segundos.
+- Integridade SQLite: OK.
+- Produção v0.0.4.1: ativa e saudável.
+
+### 23.10. Limitações e responsabilidades futuras
+
+Os tokens são mantidos em memória.
+
+Não existe persistência intencional de passwords
+ou tokens no armazenamento SQLite do cliente.
+
+A exclusão de campos do repr não impede a sua exposição
+através de serialização, inspeção de memória, depuração
+ou tracebacks que incluam variáveis locais.
+
+A limpeza da referência à sessão não garante
+a eliminação física dos tokens da memória.
+
+A cache SQLite ainda não é encriptada.
+
+O endereço configurado identifica o servidor localmente;
+não constitui uma identidade criptográfica persistente
+da instância do servidor.
+
+A verificação do isolamento entre servidores utiliza
+transporte HTTP simulado e SQLite real.
+
+A renovação automática de tokens permanece reservada
+para o ponto 64.
+
+A recuperação automática perante HTTP 401 e
+WebSocket 4401 será coordenada pelo motor do cliente.
+
+A persistência segura de credenciais será definida
+para cada plataforma.
+
+O motor de sincronização e a interface gráfica
+deverão respeitar o ciclo de vida da sessão autenticada.
+
+Esta validação não constitui uma auditoria completa
+de segurança.
