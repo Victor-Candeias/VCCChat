@@ -37,7 +37,37 @@ testes automatizados de regressão.
 - Persistência após reinício do servidor.
 - API REST com 24 operações.
 - Documentação Swagger/OpenAPI.
-- 81 testes automatizados.
+- 81 testes automatizados na versão estável.
+
+## Desenvolvimento v0.0.5
+
+Branch: `feature/v0.0.5-websockets`
+
+Funcionalidades implementadas em desenvolvimento:
+
+- WebSocket Connection Manager.
+- Autenticação JWT em ligações WebSocket.
+- Distribuição de eventos em tempo real.
+- Confirmações de entrega e leitura em tempo real.
+- Eliminação de mensagens em tempo real.
+- Heartbeat e deteção de desconexões.
+- Sincronização REST paginada.
+- Sincronização incremental persistente.
+- Checkpoints de sincronização.
+- Cursores encriptados com AES-256-GCM.
+- Retenção automática de eventos.
+- Recuperação após expiração de cursores.
+- Atomicidade entre dados e eventos incrementais.
+- Proteção de autorizações concorrentes.
+- Persistência após reinício.
+- Tratamento centralizado de erros SQLAlchemy.
+- Recuperação HTTP após falhas transacionais.
+
+A implementação da Fase 6.2 foi validada através da regressão integral V2.
+
+Suite de testes: 490 testes automatizados aprovados em 2026-12-09.
+
+A versão estável continua a ser a v0.0.4.1.
 
 ## Arquitetura atual
 
@@ -95,6 +125,7 @@ e um servidor temporário na porta 8001.
 ## Documentação
 
 - [API REST v0.0.4](docs/API-v0.0.4.md)
+- [Sincronização incremental v0.0.5](docs/SYNC-v0.0.5.md)
 - [Changelog](CHANGELOG.md)
 
 ## Roadmap
@@ -106,7 +137,7 @@ e um servidor temporário na porta 8001.
 | v0.0.3 | Autenticação e utilizadores | Concluída |
 | v0.0.4 | Conversas e mensagens REST | Concluída |
 | v0.0.4.1 | Correção de endpoints duplicados | Concluída |
-| v0.0.5 | WebSockets e comunicação em tempo real | Planeada |
+| v0.0.5 | WebSockets e sincronização incremental | Em desenvolvimento |
 | v0.0.6 | Presença online e indicador de escrita | Planeada |
 | v0.0.7 | Ficheiros e multimédia | Planeada |
 | v0.0.8 | Notificações | Planeada |
@@ -114,7 +145,6 @@ e um servidor temporário na porta 8001.
 
 ## Funcionalidades futuras
 
-- Comunicação em tempo real por WebSockets.
 - Suporte para múltiplos dispositivos.
 - Reconexão e sincronização automática.
 - Partilha de imagens, vídeos e documentos.

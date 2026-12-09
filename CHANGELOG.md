@@ -1,5 +1,76 @@
 # Changelog
 
+## [Unreleased] - v0.0.5
+
+### Added
+
+- WebSocket connection manager.
+- JWT authentication for WebSocket connections.
+- Realtime message creation and deletion events.
+- Realtime delivery and read receipts.
+- Heartbeat and disconnected-client detection.
+- Paginated REST synchronization.
+- Persistent incremental synchronization.
+- Synchronization checkpoint endpoint.
+- Incremental changes endpoint.
+- AES-256-GCM encrypted synchronization cursors.
+- Persistent global synchronization sequence.
+- Automatic synchronization event retention.
+- Recovery after cursor expiration.
+- Synchronization permission filtering.
+- Centralized SQLAlchemy HTTP exception handler.
+- Database migration c62a4f901bde.
+- Cryptography dependency.
+- Persistent synchronization technical documentation.
+
+### Security
+
+- Domain-separated cursor encryption key.
+- Authenticated cursor encryption.
+- User-bound cursor validation.
+- Rejection of legacy and malformed cursors.
+- Cursor invalidation after JWT secret rotation.
+- Protection against concurrent administrator removal.
+- Generic database error responses without SQL details.
+
+### Fixed
+
+- Concurrent group administration authorization race.
+- HTTP connection reset following handled database errors.
+
+### Changed
+
+- Message and conversation mutations persist sync events.
+- Synchronization cursors use the encrypted V2 format.
+- Group membership authorization occurs under a write lock.
+- Automated tests use isolated database environments.
+- HTTP recovery tests exercise persistent connections.
+
+### Validation
+
+- Previous full V1 regression: 463 tests passed.
+- V2 cursor, schema and checkpoint regression passed.
+- V2 REST synchronization integration regression passed.
+- Group authorization regression: 112 tests passed.
+- WebSocket transaction atomicity: 7 tests passed.
+- HTTP keep-alive recovery: 8 tests passed.
+- Database error handling regression: 23 tests passed.
+- Full V2 regression: 490 tests passed.
+- Regression date: 2026-12-09.
+- Test execution time: 1509.77 seconds.
+- SQLite integrity check passed.
+- Git diff check passed.
+- Production v0.0.4.1 remained healthy.
+
+### Deferred
+
+- Final client reconnection contract.
+- Additional security and privacy review.
+- Concurrency and performance evaluation.
+- Multiple-worker architecture.
+- Android client integration.
+- Cloudflare Tunnel.
+
 ## [0.0.4.1] - 2026-12-07
 
 ### Fixed

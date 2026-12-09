@@ -1,14 +1,20 @@
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 
+import asyncio
 import platform
 import socket
 
 from fastapi import FastAPI, Depends
+
+from Server.api.error_handlers import (
+    register_exception_handlers
+)
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from Server.database.connection import (
+    AsyncSessionLocal,
     init_db,
     close_db,
     get_db
@@ -23,6 +29,11 @@ from Server.api.sync import router as sync_router
 from Server.realtime import ConnectionManager
 from Server.realtime.heartbeat import HeartbeatSettings
 
+from Server.services.sync_retention_worker import (
+    SyncRetentionSettings,
+    run_retention_worker
+)
+
 APP_NAME = "VCCChat Server"
 APP_VERSION = "0.0.4.1"
 
@@ -34,17 +45,52 @@ async def lifespan(app: FastAPI):
         HeartbeatSettings.from_env()
     )
 
+    app.state.sync_retention_settings = (
+        SyncRetentionSettings.from_env()
+    )
+
     await init_db()
 
     app.state.connection_manager = ConnectionManager()
 
+    retention_stop = asyncio.Event()
+
+    retention_task = None
+
     try:
+
+        if app.state.sync_retention_settings.enabled:
+
+            retention_task = asyncio.create_task(
+                run_retention_worker(
+                    app.state.sync_retention_settings,
+                    retention_stop,
+                    AsyncSessionLocal
+                ),
+                name="sync-retention-worker"
+            )
+
         yield
+
     finally:
+
+        retention_stop.set()
+
         try:
-            await app.state.connection_manager.shutdown()
+
+            if retention_task is not None:
+
+                await retention_task
+
         finally:
-            await close_db()
+
+            try:
+
+                await app.state.connection_manager.shutdown()
+
+            finally:
+
+                await close_db()
 
 
 app = FastAPI(
@@ -53,6 +99,9 @@ app = FastAPI(
     version=APP_VERSION,
     lifespan=lifespan
 )
+
+
+register_exception_handlers(app)
 
 
 app.include_router(auth_router)

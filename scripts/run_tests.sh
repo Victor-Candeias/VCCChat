@@ -8,6 +8,9 @@ cd "$ROOT_DIR"
 
 source .venv/bin/activate
 
+# Isolated JWT secret for automated tests
+export JWT_SECRET_KEY="$(python -c 'import secrets; print(secrets.token_hex(64))')"
+
 export VCCCHAT_TEST_PORT=8001
 export VCCCHAT_TEST_URL="http://127.0.0.1:${VCCCHAT_TEST_PORT}"
 
