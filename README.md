@@ -74,7 +74,7 @@ A versão estável continua a ser a v0.0.4.1.
 Estado: Em desenvolvimento.
 
 - Contrato de sincronização definido.
-- Estrutura base do cliente de referência Python implementada.
+- Estrutura base do núcleo funcional do cliente Python implementada.
 - Configuração independente e imutável.
 - Estados do cliente e interface CLI inicial.
 - Validação de HTTPS, WSS e isolamento dos testes.
@@ -83,12 +83,37 @@ Estado: Em desenvolvimento.
 - Isolamento de contas, servidores e dados locais.
 - Persistência de conversas, mensagens e estados.
 - Cursores opacos e revisão persistente contra ABA.
-- Sincronização completa e incremental atómica.
+- Operações locais de sincronização completa e incremental atómicas.
 - Recuperação após cancelamento e terminação abrupta.
-- 203 testes automatizados do cliente aprovados.
-- Suite global com 693 testes identificados.
-- Reconexão automática e recuperação incremental.
-- Validação antes da integração Android.
+- Cliente HTTP REST assíncrono implementado.
+- Comunicação HTTP através de HTTPX.
+- Validação TLS e proteção de caminhos REST.
+- Gestão de timeouts e erros de comunicação.
+- Autenticação HTTP Bearer.
+- 36 testes específicos do cliente REST aprovados.
+- 239 testes automatizados do cliente aprovados.
+- Suite global com 729 testes identificados.
+- Sincronização inicial completa em desenvolvimento.
+- Reconexão automática e recuperação incremental planeadas.
+- Regressão integral dos 729 testes pendente.
+
+#### Arquitetura das aplicações cliente
+
+O cliente Python constitui o núcleo funcional da futura
+aplicação VCCChat Desktop para Windows e Linux.
+
+A interface gráfica será desenvolvida com PySide6 (Qt).
+
+A lógica de negócio, autenticação, comunicação REST,
+WebSocket, sincronização, reconexão e armazenamento
+será independente da interface gráfica.
+
+A aplicação Android será desenvolvida separadamente,
+utilizando o protocolo VCCChat e o cliente Python
+como referência.
+
+A interface gráfica Desktop e a aplicação Android
+ainda não estão implementadas.
 
 ## Arquitetura atual
 
@@ -99,6 +124,9 @@ Estado: Em desenvolvimento.
 | Servidor ASGI | Uvicorn |
 | Workers | 1 |
 | API | REST / JSON |
+| Cliente HTTP | HTTPX assíncrono |
+| Persistência do cliente | SQLite / aiosqlite |
+| Interface Desktop planeada | PySide6 / Qt |
 | Base de dados | SQLite |
 | ORM | SQLAlchemy Async |
 | Migrações | Alembic |

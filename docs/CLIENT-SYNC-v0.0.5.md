@@ -414,7 +414,57 @@ A regressão integral dos 693 testes permanece pendente.
 
 ### Ponto 60 - Sincronização inicial completa
 
+Estado: Em desenvolvimento.
+
+#### Ponto 60.1 - Cliente HTTP REST assíncrono
+
+Estado: Implementado e validado por testes automatizados.
+
+Componentes:
+
+- Client/rest.py
+- tests/client/test_rest.py
+
+Validações realizadas em 2026-12-09:
+
+- Novos testes REST: 36 aprovados.
+- Tempo dos testes REST: 0.67 segundos.
+- Total de testes do cliente: 239 aprovados.
+- Testes falhados: 0.
+- Tempo da suite do cliente: 23.31 segundos.
+- Recolha integral: 729 testes.
+- Erros de recolha: 0.
+- Tempo de recolha: 3.83 segundos.
+- Integridade SQLite: OK.
+- Compilação Python: OK.
+- Validação de dependências: OK.
+- Alembic head do servidor: c62a4f901bde.
+- Produção v0.0.4.1: ativa e saudável.
+
+Os testes REST utilizam um transporte HTTP simulado.
+
+A integração efetiva com os endpoints do servidor
+permanece pendente.
+
+A regressão integral dos 729 testes permanece pendente.
+
+#### Ponto 60.2 - Continuação da sincronização inicial
+
 Estado: Pendente.
+
+### Roadmap restante da Fase 6.3
+
+| Ponto | Descrição | Estado |
+|---|---|---|
+| 61 | Sincronização incremental | Pendente |
+| 62 | WebSocket e heartbeat | Pendente |
+| 63 | Reconexão automática e backoff | Pendente |
+| 64 | Renovação de tokens JWT | Pendente |
+| 65 | Recuperação de cursores inválidos e expirados | Pendente |
+| 66 | Reconciliação de permissões e participantes | Pendente |
+| 67 | Testes de desconexão, concorrência e recuperação | Pendente |
+| 68 | Regressão integral | Pendente |
+| 69 | Documentação e conclusão da Fase 6.3 | Pendente |
 
 ## 20. Persistência local SQLite
 
@@ -545,4 +595,161 @@ através da API REST autenticada.
 Os testes de terminação de processos não simulam
 falhas físicas de energia ou do dispositivo de armazenamento.
 
-A integração REST, WebSocket e Android permanece pendente.
+O transporte HTTP REST está implementado.
+
+A integração do motor de sincronização com REST,
+WebSocket e as aplicações gráficas permanece pendente.
+
+## 21. Cliente HTTP REST assíncrono
+
+### 21.1. Implementação
+
+- Módulo: Client/rest.py.
+- Classe principal: RestClient.
+- Biblioteca HTTP: HTTPX.
+- Implementação independente do servidor e da GUI.
+- Ciclo de vida assíncrono através de async with.
+- Encerramento explícito através de aclose().
+
+### 21.2. Operações disponíveis
+
+- get(path, access_token=None, params=None)
+- post(path, payload, access_token=None)
+- aclose()
+
+Os caminhos são relativos à API configurada.
+
+Os parâmetros de consulta são fornecidos separadamente.
+
+As respostas HTTP bem-sucedidas devem conter
+um objeto JSON válido.
+
+### 21.3. Segurança do transporte
+
+- Validação de certificados TLS ativa.
+- Redirecionamentos HTTP automáticos desativados.
+- Configuração automática de proxies desativada.
+- Validação de caminhos REST.
+- Rejeição de URLs externas e path traversal.
+- Validação de tokens Bearer.
+- Proteção contra injeção de cabeçalhos.
+- Mensagens de erro sem corpos de resposta HTTP.
+- Rejeição de constantes JSON não normalizadas.
+
+A configuração independente do cliente controla
+o endereço do servidor e os timeouts.
+
+### 21.4. Gestão de erros
+
+Hierarquia de exceções:
+
+- RestError
+  - RestTransportError
+    - RestTimeoutError
+  - RestProtocolError
+  - RestHTTPError
+
+RestHTTPError disponibiliza o código de estado HTTP
+e o cabeçalho Retry-After, quando presente.
+
+O transporte REST não repete automaticamente pedidos.
+
+A política de repetição e recuperação será definida
+pelo motor de sincronização.
+
+### 21.5. Testes automatizados
+
+Os 36 testes REST utilizam httpx.MockTransport.
+
+Cobertura:
+
+- Pedidos GET e POST.
+- Cabeçalhos de autenticação.
+- Parâmetros de consulta.
+- Configuração de timeouts.
+- Erros HTTP e de transporte.
+- Respostas JSON inválidas.
+- Redirecionamentos.
+- Caminhos REST inválidos.
+- Tokens inválidos.
+- Ciclo de vida do cliente.
+- Encerramento após exceções.
+
+A utilização de um transporte simulado não substitui
+os testes de integração contra o servidor isolado.
+
+### 21.6. Limitações atuais
+
+- Autenticação de alto nível ainda não implementada.
+- Renovação automática de JWT ainda não implementada.
+- Backoff e repetição automática ainda não implementados.
+- Validação dos schemas específicos da API pendente.
+- Motor de sincronização inicial pendente.
+- Integração WebSocket pendente.
+- Testes de integração REST contra o servidor pendentes.
+
+## 22. Arquitetura das aplicações cliente
+
+### 22.1. Núcleo funcional Python
+
+O cliente Python não é exclusivamente um cliente
+de referência para testes.
+
+Constitui o núcleo funcional reutilizável da futura
+aplicação VCCChat Desktop.
+
+Responsabilidades:
+
+- Configuração.
+- Gestão de estados.
+- Autenticação e sessões.
+- Comunicação HTTP REST.
+- Comunicação WebSocket.
+- Sincronização inicial e incremental.
+- Reconexão automática.
+- Renovação de tokens.
+- Persistência local SQLite.
+- Recuperação após falhas.
+
+Estas responsabilidades devem permanecer independentes
+da interface gráfica.
+
+### 22.2. VCCChat Desktop
+
+Plataformas inicialmente previstas:
+
+- Windows.
+- Linux.
+
+Tecnologia gráfica planeada:
+
+- Python.
+- PySide6.
+- Qt.
+
+A interface gráfica deverá consumir as operações
+disponibilizadas pelo núcleo funcional.
+
+O núcleo funcional não deverá importar PySide6
+nem depender de componentes gráficos.
+
+As operações de rede e armazenamento não deverão
+bloquear a interface gráfica.
+
+### 22.3. VCCChat Android
+
+A aplicação Android será desenvolvida separadamente.
+
+O contrato REST, o protocolo WebSocket e o cliente
+Python servirão como referência funcional.
+
+A implementação Android não ficará dependente
+da execução do cliente Python.
+
+### 22.4. Estado da implementação
+
+A interface gráfica Desktop e a aplicação Android
+são funcionalidades futuras.
+
+A prioridade atual é concluir e validar o núcleo
+funcional Python durante a Fase 6.3.

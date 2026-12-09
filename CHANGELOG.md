@@ -39,6 +39,15 @@
 - Transactional cursor invalidation and cache cleanup.
 - Concurrent synchronization conflict detection.
 - Cancellation and abrupt process termination recovery.
+- Independent asynchronous HTTP REST client using HTTPX.
+- Asynchronous REST client lifecycle management.
+- HTTP GET and POST operations.
+- Bearer access token support.
+- Configurable connection and request timeouts.
+- Structured HTTP, timeout, transport and protocol errors.
+- Retry-After response header support.
+- Injectable HTTP transport for automated testing.
+- Desktop client core architecture for Windows and Linux.
 
 ### Security
 
@@ -49,6 +58,14 @@
 - Cursor invalidation after JWT secret rotation.
 - Protection against concurrent administrator removal.
 - Generic database error responses without SQL details.
+- REST endpoint path validation.
+- Rejection of external URLs and path traversal.
+- Access token validation and header injection protection.
+- TLS certificate verification enabled.
+- Automatic HTTP redirects disabled.
+- Environment proxy configuration disabled.
+- Generic REST error messages without response bodies.
+- Rejection of malformed JSON and non-object responses.
 
 ### Fixed
 
@@ -82,7 +99,11 @@
 - Complete client suite: 203 tests passed in 23.37 seconds.
 - Full isolated collection: 693 tests without errors.
 - Full isolated collection time: 3.78 seconds.
-- Full 693-test regression pending.
+- Client REST transport: 36 additional tests passed in 0.67 seconds.
+- Complete client suite: 239 tests passed in 23.31 seconds.
+- Full isolated collection: 729 tests without errors.
+- Full isolated collection time: 3.83 seconds.
+- Full 729-test regression pending.
 - Regression date: 2026-12-09.
 - Test execution time: 1509.77 seconds.
 - SQLite integrity check passed.
@@ -91,7 +112,10 @@
 
 ### Deferred
 
-- Python reference client implementation.
+- Complete client synchronization engine.
+- REST integration against the isolated server.
+- Automatic JWT refresh and reconnection.
+- Desktop graphical interface using PySide6 (Qt).
 - Client reconnection integration tests.
 - Additional security and privacy review.
 - Concurrency and performance evaluation.
