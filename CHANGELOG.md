@@ -23,6 +23,12 @@
 - Cryptography dependency.
 - Persistent synchronization technical documentation.
 - Client synchronization and reconnection contract.
+- Python reference client package.
+- Immutable client configuration.
+- Client connection state definitions.
+- Initial command-line interface.
+- Client-specific dependency requirements.
+- Client test URL and database isolation validation.
 
 ### Security
 
@@ -57,6 +63,10 @@
 - HTTP keep-alive recovery: 8 tests passed.
 - Database error handling regression: 23 tests passed.
 - Full V2 regression: 490 tests passed.
+- Reference client configuration and state: 95 tests passed in 0.74 seconds.
+- Full isolated test collection: 585 tests collected without errors.
+- Full test collection time: 3.67 seconds.
+- Full 585-test regression pending.
 - Regression date: 2026-12-09.
 - Test execution time: 1509.77 seconds.
 - SQLite integrity check passed.
@@ -137,4 +147,3 @@
 - WebSocket communication (v0.0.5).
 - File and multimedia uploads.
 - Cloudflare Tunnel integration.
-

@@ -6,7 +6,7 @@
 - Fase: 6.3
 - Ponto: 57
 - Data: 2026-12-09
-- Estado: Contrato definido; implementação pendente
+- Estado: Contrato definido; cliente base implementado
 - Cliente de referência: Python 3.13
 - Persistência local: SQLite
 - Plataforma futura: Android
@@ -340,3 +340,42 @@ A migração atual do servidor mantém-se:
 - Server/services/sync_feed.py
 - Server/realtime/events.py
 - Server/realtime/heartbeat.py
+
+## 19. Progresso da implementação
+
+### Ponto 57 - Contrato de sincronização
+
+Estado: Concluído.
+
+### Ponto 58 - Estrutura do cliente de referência
+
+Estado: Implementado e validado.
+
+Componentes:
+
+- Client/__init__.py
+- Client/__main__.py
+- Client/config.py
+- Client/state.py
+- requirements-client.txt
+- tests/client/test_config.py
+- tests/client/test_state.py
+
+Validações realizadas em 2026-12-09:
+
+- Testes do cliente: 95 aprovados.
+- Testes falhados: 0.
+- Tempo de execução: 0.74 segundos.
+- Recolha integral: 585 testes.
+- Erros de recolha: 0.
+- Tempo de recolha: 3.67 segundos.
+- Integridade SQLite: OK.
+- Compilação Python: OK.
+- Alembic head: c62a4f901bde.
+- Produção v0.0.4.1: ativa e saudável.
+
+A regressão integral dos 585 testes permanece pendente.
+
+### Ponto 59 - Persistência local SQLite
+
+Estado: Pendente.

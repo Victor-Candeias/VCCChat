@@ -74,7 +74,12 @@ A versão estável continua a ser a v0.0.4.1.
 Estado: Em desenvolvimento.
 
 - Contrato de sincronização definido.
-- Cliente de referência Python planeado.
+- Estrutura base do cliente de referência Python implementada.
+- Configuração independente e imutável.
+- Estados do cliente e interface CLI inicial.
+- Validação de HTTPS, WSS e isolamento dos testes.
+- 95 testes automatizados do cliente aprovados.
+- Suite global com 585 testes identificados.
 - Persistência local SQLite.
 - Reconexão automática e recuperação incremental.
 - Validação antes da integração Android.
