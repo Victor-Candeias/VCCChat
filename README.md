@@ -79,8 +79,14 @@ Estado: Em desenvolvimento.
 - Estados do cliente e interface CLI inicial.
 - Validação de HTTPS, WSS e isolamento dos testes.
 - 95 testes automatizados do cliente aprovados.
-- Suite global com 585 testes identificados.
-- Persistência local SQLite.
+- Persistência local SQLite implementada (schema V2).
+- Isolamento de contas, servidores e dados locais.
+- Persistência de conversas, mensagens e estados.
+- Cursores opacos e revisão persistente contra ABA.
+- Sincronização completa e incremental atómica.
+- Recuperação após cancelamento e terminação abrupta.
+- 203 testes automatizados do cliente aprovados.
+- Suite global com 693 testes identificados.
 - Reconexão automática e recuperação incremental.
 - Validação antes da integração Android.
 

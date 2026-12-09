@@ -29,6 +29,16 @@
 - Initial command-line interface.
 - Client-specific dependency requirements.
 - Client test URL and database isolation validation.
+- Independent asynchronous SQLite client storage.
+- Client database application identifier and schema V2.
+- Local account and server isolation.
+- Persistent conversations, messages and delivery states.
+- Opaque synchronization cursor persistence.
+- Persistent synchronization revision and ABA protection.
+- Atomic full snapshot and incremental page application.
+- Transactional cursor invalidation and cache cleanup.
+- Concurrent synchronization conflict detection.
+- Cancellation and abrupt process termination recovery.
 
 ### Security
 
@@ -66,7 +76,13 @@
 - Reference client configuration and state: 95 tests passed in 0.74 seconds.
 - Full isolated test collection: 585 tests collected without errors.
 - Full test collection time: 3.67 seconds.
-- Full 585-test regression pending.
+- Client SQLite storage: 108 additional tests passed.
+- Atomic synchronization: 18 tests passed.
+- Storage recovery: 8 tests passed in 3.95 seconds.
+- Complete client suite: 203 tests passed in 23.37 seconds.
+- Full isolated collection: 693 tests without errors.
+- Full isolated collection time: 3.78 seconds.
+- Full 693-test regression pending.
 - Regression date: 2026-12-09.
 - Test execution time: 1509.77 seconds.
 - SQLite integrity check passed.

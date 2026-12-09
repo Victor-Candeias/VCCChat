@@ -378,4 +378,171 @@ A regressão integral dos 585 testes permanece pendente.
 
 ### Ponto 59 - Persistência local SQLite
 
+Estado: Implementado e validado.
+
+Componentes:
+
+- Client/storage.py
+- tests/client/test_storage.py
+- tests/client/test_storage_accounts.py
+- tests/client/test_storage_conversations.py
+- tests/client/test_storage_messages.py
+- tests/client/test_storage_cursors.py
+- tests/client/test_storage_atomic.py
+- tests/client/test_storage_recovery.py
+
+Validações realizadas em 2026-12-09:
+
+- Infraestrutura SQLite: 9 testes.
+- Gestão de contas: 14 testes.
+- Gestão de conversas: 23 testes.
+- Gestão de mensagens: 20 testes.
+- Gestão de cursores: 16 testes.
+- Transações atómicas: 18 testes.
+- Recuperação e concorrência: 8 testes.
+- Total de novos testes: 108.
+- Total de testes do cliente: 203 aprovados.
+- Tempo de execução: 23.37 segundos.
+- Recolha integral: 693 testes.
+- Erros de recolha: 0.
+- Tempo de recolha: 3.78 segundos.
+- Integridade SQLite: OK.
+- Alembic head do servidor: c62a4f901bde.
+- Produção v0.0.4.1: ativa e saudável.
+
+A regressão integral dos 693 testes permanece pendente.
+
+### Ponto 60 - Sincronização inicial completa
+
 Estado: Pendente.
+
+## 20. Persistência local SQLite
+
+### 20.1. Identificação da base de dados
+
+- Motor: SQLite.
+- Acesso assíncrono: aiosqlite.
+- Application ID: 0x56434348.
+- Schema version: 2.
+- Foreign keys: ativas.
+- Permissões de novos ficheiros em Linux: 0600.
+- Base de dados independente da base de dados do servidor.
+
+Bases de dados incompatíveis são rejeitadas.
+
+Não existe migração automática do schema local V1 para V2.
+
+### 20.2. Modelo de dados
+
+- local_accounts: identidade local por servidor e utilizador.
+- local_sync_state: cursor de sincronização confirmado.
+- local_conversations: conversas autorizadas.
+- local_messages: mensagens e tombstones.
+- local_message_status: estados de entrega e leitura.
+
+A revisão persistente sync_revision é armazenada
+na tabela local_accounts.
+
+Os objetos recebidos da API são armazenados em JSON,
+com identificadores relacionais em colunas próprias.
+
+As eliminações de dados dependentes utilizam
+foreign keys com ON DELETE CASCADE.
+
+### 20.3. Identidade e isolamento
+
+Cada conta local é identificada pela combinação
+server_url e user_id.
+
+Os UUID são normalizados.
+
+Os dados e cursores são isolados por account_id.
+
+A eliminação e recriação de uma conta gera um novo
+identificador local, invalidando checkpoints anteriores.
+
+A eliminação local não elimina a conta no servidor.
+
+### 20.4. Checkpoint local
+
+O objeto SyncCheckpoint contém:
+
+- account_id
+- cursor
+- revision
+
+O cursor permanece opaco e não é descodificado.
+
+A revisão local não representa uma posição no servidor.
+
+A combinação do cursor e revisão permite rejeitar
+checkpoints desatualizados, incluindo o problema ABA.
+
+O checkpoint esperado deve ser obtido antes da recolha
+dos dados REST.
+
+### 20.5. Operações atómicas
+
+Métodos principais:
+
+- get_checkpoint()
+- apply_full_snapshot()
+- apply_incremental_page()
+- invalidate_cursor()
+
+A sincronização completa substitui a cache da conta.
+
+A sincronização incremental substitui os snapshots
+completos das conversas afetadas e elimina as conversas
+que deixaram de estar autorizadas.
+
+Os dados, cursor e revisão são confirmados na mesma
+transação SQLite.
+
+As páginas vazias também confirmam o novo cursor.
+
+Uma falha antes do commit preserva o estado anterior.
+
+### 20.6. Recuperação e concorrência
+
+Cenários validados:
+
+- Sincronizações concorrentes.
+- Conflitos entre sincronização e invalidação.
+- Cancelamento de tarefas assíncronas.
+- Rollback após atualização do cursor.
+- Terminação abrupta antes do commit.
+- Terminação abrupta depois do commit.
+- Persistência após reabertura da base de dados.
+- Isolamento entre contas e servidores.
+
+A revisão persistente complementa o mecanismo CAS.
+
+### 20.7. Limitações e responsabilidades do motor
+
+A base de dados local ainda não é encriptada.
+
+A eliminação lógica de dados da cache não garante
+a eliminação física segura de todos os bytes no disco.
+
+A persistência de tokens não está implementada.
+
+A invalidação deve receber sempre o cursor e revisão
+esperados para assegurar proteção contra ABA.
+
+Os métodos individuais de armazenamento não devem
+ser utilizados para aplicar páginas de sincronização.
+
+Os checkpoints são locais à respetiva base de dados
+e conta. Não devem ser transferidos entre caches.
+
+A coordenação das tarefas de sincronização por conta
+será implementada no motor de sincronização.
+
+Os snapshots devem ser completos e recolhidos
+através da API REST autenticada.
+
+Os testes de terminação de processos não simulam
+falhas físicas de energia ou do dispositivo de armazenamento.
+
+A integração REST, WebSocket e Android permanece pendente.
