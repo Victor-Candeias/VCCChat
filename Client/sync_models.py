@@ -528,3 +528,209 @@ def parse_message_item(
         "message": message,
         "statuses": statuses
     }
+
+
+SYNC_EVENT_TYPES = frozenset({
+    "conversation.created",
+    "conversation.member_added",
+    "conversation.member_removed",
+    "message.created",
+    "message.delivered",
+    "message.read",
+    "message.deleted"
+})
+
+
+SYNC_MESSAGE_EVENTS = frozenset({
+    "message.created",
+    "message.delivered",
+    "message.read",
+    "message.deleted"
+})
+
+
+SYNC_SUBJECT_REQUIRED_EVENTS = frozenset({
+    "conversation.member_added",
+    "conversation.member_removed",
+    "message.delivered",
+    "message.read"
+})
+
+
+@dataclass(frozen=True, slots=True)
+class SyncChange:
+    """Validated incremental synchronization event."""
+
+    event_type: str
+
+    conversation_id: str = field(repr=False)
+
+    message_id: str | None = field(repr=False)
+
+    subject_user_id: str | None = field(repr=False)
+
+    created_at: str
+
+
+def parse_sync_change(payload: dict) -> SyncChange:
+    """Validate an incremental synchronization event."""
+
+    _require_fields(
+        payload,
+        (
+            "event_type",
+            "conversation_id",
+            "message_id",
+            "subject_user_id",
+            "created_at"
+        ),
+        "incremental synchronization event"
+    )
+
+    event_type = payload["event_type"]
+
+    if (
+        not isinstance(event_type, str)
+        or event_type not in SYNC_EVENT_TYPES
+    ):
+
+        raise RestProtocolError(
+            "Unsupported synchronization event type"
+        )
+
+    conversation_id = _parse_uuid(
+        payload["conversation_id"],
+        "event conversation ID"
+    )
+
+    message_id = payload["message_id"]
+
+    if message_id is not None:
+
+        message_id = _parse_uuid(
+            message_id,
+            "event message ID"
+        )
+
+    subject_user_id = payload["subject_user_id"]
+
+    if subject_user_id is not None:
+
+        subject_user_id = _parse_uuid(
+            subject_user_id,
+            "event subject user ID"
+        )
+
+    if event_type in SYNC_MESSAGE_EVENTS:
+
+        if message_id is None:
+
+            raise RestProtocolError(
+                "Message event requires a message ID"
+            )
+
+    elif message_id is not None:
+
+        raise RestProtocolError(
+            "Conversation event contains a message ID"
+        )
+
+    if (
+        event_type in SYNC_SUBJECT_REQUIRED_EVENTS
+        and subject_user_id is None
+    ):
+
+        raise RestProtocolError(
+            "Synchronization event requires a subject user ID"
+        )
+
+    created_at = _parse_timestamp(
+        payload["created_at"],
+        "event creation timestamp"
+    )
+
+    return SyncChange(
+        event_type=event_type,
+        conversation_id=conversation_id,
+        message_id=message_id,
+        subject_user_id=subject_user_id,
+        created_at=created_at
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class SyncChangesPage:
+    """Validated page of persistent incremental changes."""
+
+    items: tuple[SyncChange, ...] = field(repr=False)
+
+    next_cursor: str = field(repr=False)
+
+    has_more: bool
+
+    @classmethod
+    def from_response(
+        cls,
+        payload: dict,
+        *,
+        limit: int
+    ) -> "SyncChangesPage":
+
+        if type(limit) is not int or not 1 <= limit <= 100:
+
+            raise ValueError(
+                "Invalid synchronization page size"
+            )
+
+        _require_fields(
+            payload,
+            (
+                "items",
+                "next_cursor",
+                "has_more"
+            ),
+            "incremental synchronization page"
+        )
+
+        items = payload["items"]
+
+        has_more = payload["has_more"]
+
+        if not isinstance(items, list):
+
+            raise RestProtocolError(
+                "Invalid incremental synchronization items"
+            )
+
+        if len(items) > limit:
+
+            raise RestProtocolError(
+                "Incremental page exceeds requested limit"
+            )
+
+        if type(has_more) is not bool:
+
+            raise RestProtocolError(
+                "Invalid incremental pagination flag"
+            )
+
+        next_cursor = parse_checkpoint({
+            "cursor": payload["next_cursor"]
+        })
+
+        if has_more and len(items) != limit:
+
+            raise RestProtocolError(
+                "Incomplete incremental continuation page"
+            )
+
+        changes = tuple(
+            parse_sync_change(item)
+            for item in items
+        )
+
+        return cls(
+            items=changes,
+            next_cursor=next_cursor,
+            has_more=has_more
+        )

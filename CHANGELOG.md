@@ -154,7 +154,7 @@
 - Complete client regression: 305 tests passed in 47.99 seconds.
 - Full isolated collection: 795 tests without errors.
 - Full isolated collection time: 3.91 seconds.
-- Full 795-test regression pending.
+- At this historical milestone, the full 795-test regression was pending.
 - Regression date: 2026-12-09.
 - Test execution time: 1509.77 seconds.
 - SQLite integrity check passed.
@@ -163,8 +163,9 @@
 
 ### Deferred
 
-- Complete client synchronization engine.
-- REST synchronization engine integration against the isolated server.
+- Client WebSocket transport and heartbeat.
+- Automatic synchronization orchestration and reconnection.
+- Automatic recovery from invalid or expired feed cursors.
 - Automatic JWT refresh and reconnection.
 - Platform-specific secure credential persistence.
 - Local cache encryption and graphical interface access control.
@@ -186,7 +187,63 @@
 - Global collection: 1004 tests collected in 4.15 seconds.
 - SQLite integrity checks passed.
 - Production service remained active and unchanged.
-- Complete global regression remains pending.
+- Complete global regression remained pending at the initial synchronization milestone.
+
+### Incremental client synchronization
+
+Implemented and validated on 2026-12-10.
+
+- Validated models for all seven persistent synchronization event types.
+- Authenticated retrieval of paginated incremental changes.
+- Opaque cursor validation and bounded page recovery.
+- Deduplication of affected conversation identifiers.
+- Authorized conversation and message snapshot reconciliation.
+- Selective local cache replacement and removal.
+- Atomic persistence of each incremental page and its checkpoint.
+- Durable recovery following partial synchronization failures.
+- Exact cursor cycle detection and configurable page limits.
+- Serialized synchronization within an authenticated session.
+- Persistent revision conflict protection across independent engines.
+- Session replacement, logout and token expiration protection.
+- Cancellation and transaction rollback coverage.
+- Account and server isolation within shared SQLite storage.
+- Sensitive incremental model fields excluded from repr.
+- Delivery, read and soft-delete synchronization.
+- Membership removal and readmission reconciliation.
+- Checkpoint persistence across logout and subsequent login.
+- No direct dependencies on server internals or graphical libraries.
+
+### Incremental synchronization validation
+
+- Incremental event models: 110 additional tests.
+- Incremental feed retrieval: 34 additional tests.
+- Affected conversation identification: 15 additional tests.
+- Conversation reconciliation: 72 additional tests.
+- Atomic incremental persistence: 14 additional tests.
+- Incremental synchronization engine: 18 additional tests.
+- Concurrency, security and recovery: 29 additional tests.
+- Real incremental synchronization integration: 14 additional tests.
+- Incremental unit regression: 292 tests passed in 30.54 seconds.
+- Real incremental integration: 14 tests passed in 112.19 seconds.
+- Total incremental synchronization additions: 306 tests.
+- Complete client regression: 820 tests passed in 241.88 seconds.
+- Global collection: 1310 tests collected in 4.76 seconds.
+- Global collection includes 490 server tests and 820 client tests.
+- Client and test database integrity checks passed.
+- Dependency and architecture validation passed.
+- Alembic head remains c62a4f901bde.
+- Production v0.0.4.1 remained active and healthy.
+- Complete global execution remains pending until point 68.
+
+### Incremental synchronization limitations
+
+- Incremental synchronization is invoked explicitly by the caller.
+- WebSocket integration and automatic reconnection are not implemented.
+- Automatic JWT refresh and cursor recovery remain deferred.
+- REST snapshot collection is not a single server-side transaction.
+- Local cache encryption and application-level access control remain deferred.
+- Exact cursor cycle detection cannot establish semantic cursor progression.
+- Performance and memory limits require further evaluation.
 
 ## [0.0.4.1] - 2026-12-07
 

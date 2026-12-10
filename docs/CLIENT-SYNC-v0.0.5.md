@@ -517,11 +517,35 @@ Resultados de 2026-12-09:
 
 A implementação técnica encontra-se na secção 24.
 
+### Ponto 61 - Motor de sincronização incremental
+
+Estado: concluído.
+
+- Modelos e validação dos eventos incrementais.
+- Recuperação autenticada do feed REST.
+- Reconciliação seletiva de conversas e mensagens.
+- Persistência atómica por página.
+- Recuperação após falhas e cancelamento.
+- Proteção contra conflitos de revisão.
+- Isolamento entre contas e servidores.
+- 292 testes unitários incrementais aprovados.
+- 14 testes de integração incremental real aprovados.
+- 306 novos testes aprovados.
+- Regressão integral do cliente: 820 testes aprovados.
+- Recolha global: 1310 testes identificados.
+
+A descrição técnica da implementação encontra-se
+na secção 25 deste documento.
+
 ### Roadmap restante da Fase 6.3
+
+O motor incremental do ponto 61 está implementado.
+A sua integração com o controlador automático do cliente
+continua dependente dos pontos seguintes.
 
 | Ponto | Descrição | Estado |
 |---|---|---|
-| 61 | Sincronização incremental | Pendente |
+| 61 | Sincronização incremental | Concluído |
 | 62 | WebSocket e heartbeat | Pendente |
 | 63 | Reconexão automática e backoff | Pendente |
 | 64 | Renovação de tokens JWT | Pendente |
@@ -1443,8 +1467,14 @@ a porta 8001 e bases de dados isoladas.
 
 O processo de produção manteve-se inalterado.
 
-A execução conjunta dos 1004 testes permanece pendente
-até à regressão integral prevista no ponto 68.
+Neste marco histórico, a execução conjunta dos
+1004 testes permanecia pendente.
+
+A recolha global foi posteriormente atualizada
+para 1310 testes no ponto 61.
+
+A regressão integral conjunta permanece prevista
+para o ponto 68.
 
 ### 24.14. Limitações e próximos passos
 
@@ -1457,15 +1487,21 @@ dos snapshots ou duração da operação completa.
 O checkpoint persistido permite recuperar alterações
 posteriores através do feed incremental do servidor.
 
-A recuperação incremental automática ainda
-não está implementada no cliente.
+O motor de recuperação incremental encontra-se
+implementado e validado no ponto 61.
+
+A sua execução ainda é solicitada explicitamente
+pelo controlador ou pela aplicação cliente.
+
+A orquestração automática com WebSockets,
+reconexão e renovação JWT permanece pendente.
 
 A conclusão de full_sync não significa que
 o cliente possa transitar diretamente para ONLINE.
 
 Permanecem pendentes:
 
-- Ponto 61: sincronização incremental automática.
+- Ponto 61: motor de sincronização incremental implementado e validado.
 - Ponto 62: WebSockets e heartbeat.
 - Ponto 63: reconexão e backoff.
 - Ponto 64: renovação automática JWT.
@@ -1477,3 +1513,463 @@ Permanecem pendentes:
 
 Esta validação não constitui uma auditoria completa
 de segurança.
+
+## 25. Motor de sincronização incremental
+
+### 25.1. Objetivo
+
+O motor incremental permite recuperar as alterações
+posteriores ao último checkpoint persistido.
+
+A implementação é independente da interface gráfica
+e pode ser reutilizada pelo futuro VCCChat Desktop.
+
+Não depende diretamente dos módulos internos do servidor.
+
+### 25.2. Componentes
+
+| Componente | Responsabilidade |
+|---|---|
+| Client/sync_models.py | Validação de eventos e páginas |
+| Client/sync.py | Transporte lógico, reconciliação e motor incremental |
+| Client/rest.py | Transporte HTTP autenticado |
+| Client/auth.py | Sessão autenticada e bloqueio das operações |
+| Client/storage.py | Persistência transacional e checkpoints |
+
+Os componentes REST, autenticação e armazenamento
+anteriormente implementados foram reutilizados.
+
+### 25.3. Contrato do feed incremental
+
+Endpoint autenticado:
+
+    GET /api/v1/sync/changes
+
+Parâmetros:
+
+- cursor: checkpoint opaco obrigatório.
+- limit: tamanho da página, entre 1 e 100.
+
+A resposta contém:
+
+- items: eventos incrementais.
+- next_cursor: checkpoint opaco para a página seguinte.
+- has_more: indicação de alterações adicionais.
+
+Ao contrário da paginação das conversas e mensagens,
+next_cursor permanece válido nas páginas terminais
+e nas páginas sem eventos.
+
+O cliente não descodifica nem ordena os cursores.
+
+Dois cursores diferentes podem representar a mesma
+posição lógica no feed.
+
+### 25.4. Eventos suportados
+
+| Evento | Significado |
+|---|---|
+| conversation.created | Conversa criada |
+| conversation.member_added | Participante adicionado |
+| conversation.member_removed | Participante removido |
+| message.created | Mensagem criada |
+| message.delivered | Entrega confirmada |
+| message.read | Leitura confirmada |
+| message.deleted | Mensagem eliminada |
+
+Cada evento contém:
+
+- event_type.
+- conversation_id.
+- message_id, quando aplicável.
+- subject_user_id, quando aplicável.
+- created_at.
+
+O cliente valida identificadores, campos obrigatórios,
+tipos de eventos e timestamps.
+
+Os eventos não são tratados como snapshots completos.
+
+### 25.5. Modelos incrementais
+
+SyncChange representa um evento validado.
+
+SyncChangesPage representa uma página validada
+do feed incremental.
+
+ReconciledPage contém os snapshots autorizados,
+os identificadores das conversas a remover,
+o próximo cursor e a indicação de continuação.
+
+IncrementalPageResult contém o checkpoint confirmado
+e a indicação de existência de mais páginas.
+
+Os campos sensíveis são excluídos das representações
+repr destes modelos.
+
+### 25.6. Interface pública
+
+Operações adicionais de SyncClient:
+
+    get_changes(*, access_token, cursor)
+    get_conversation(*, conversation_id, access_token)
+    collect_conversation_snapshot(*, conversation_id, access_token)
+    reconcile_page(*, page, access_token)
+
+Operações de SyncEngine:
+
+    full_sync()
+    incremental_sync_page()
+    incremental_sync(*, max_pages=1000)
+
+incremental_sync_page processa uma página e devolve
+IncrementalPageResult.
+
+incremental_sync processa páginas até terminar o feed
+e devolve o SyncCheckpoint persistido.
+
+### 25.7. Reconciliação das conversas
+
+A função affected_conversation_ids identifica
+as conversas afetadas pelos eventos de uma página.
+
+Identificadores repetidos são eliminados,
+preservando a ordem da primeira ocorrência.
+
+Para cada conversa afetada, o cliente:
+
+1. Recupera a conversa atualmente autorizada.
+2. Recupera todas as páginas das suas mensagens.
+3. Valida mensagens e estados.
+4. Constrói um snapshot completo.
+5. Prepara a substituição seletiva da cache local.
+
+Uma resposta HTTP 404 durante a recuperação
+da conversa ou das suas mensagens determina
+a remoção dessa conversa da cache.
+
+Outros erros interrompem o processamento da página.
+
+A reconciliação não modifica a base de dados
+antes da persistência transacional.
+
+### 25.8. Persistência incremental atómica
+
+O método LocalStorage.apply_incremental_page
+é utilizado para persistir cada página.
+
+A mesma transação inclui:
+
+- Substituição dos snapshots das conversas afetadas.
+- Remoção das conversas que deixaram de estar acessíveis.
+- Atualização do cursor.
+- Incremento da revisão local.
+
+O checkpoint esperado inclui conta, cursor e revisão.
+
+Um conflito de revisão impede a aplicação de
+dados recolhidos a partir de um estado desatualizado.
+
+Conversas não afetadas permanecem inalteradas.
+
+Mesmo uma página vazia pode confirmar um novo
+checkpoint e incrementar a revisão.
+
+### 25.9. Motor de múltiplas páginas
+
+O motor obtém o bloqueio da sessão autenticada
+e lê o checkpoint persistido.
+
+A sincronização inicial deve ter sido concluída.
+
+Para cada página:
+
+1. Validar o checkpoint e a expiração do token.
+2. Recuperar os eventos incrementais.
+3. Validar o cursor de continuação.
+4. Identificar e reconciliar as conversas afetadas.
+5. Revalidar a associação à conta local e o token.
+6. Persistir os dados e o checkpoint atomicamente.
+7. Continuar quando has_more for verdadeiro.
+
+Cada página é confirmada independentemente.
+
+O limite predefinido é de 1000 páginas por execução.
+
+Um limite inválido produz ValueError.
+
+Quando o limite é atingido antes de terminar o feed,
+o motor lança SyncPageLimitError.
+
+As páginas anteriormente confirmadas permanecem
+persistidas e podem ser utilizadas para retomar.
+
+### 25.10. Cursores e prevenção de ciclos
+
+Uma página não vazia não pode devolver
+exatamente o cursor utilizado no pedido.
+
+O motor de múltiplas páginas deteta repetições
+exatas de cursores já encontrados na execução.
+
+Uma página terminal vazia pode repetir
+o cursor utilizado no pedido.
+
+A deteção de ciclos é limitada à igualdade
+dos valores opacos dos cursores.
+
+Não demonstra progressão semântica do feed.
+
+O limite de páginas protege contra execuções
+indefinidas do ciclo incremental.
+
+### 25.11. Concorrência e isolamento
+
+As operações que partilham a mesma instância
+de AuthClient são serializadas pelo bloqueio
+da sessão autenticada.
+
+O bloqueio permanece adquirido durante
+a operação incremental de múltiplas páginas.
+
+O controlo de revisões do SQLite protege
+contra conflitos entre motores independentes.
+
+Os dados são isolados por servidor e utilizador,
+mesmo quando as contas partilham o ficheiro SQLite
+e possuem identificadores de conversas coincidentes.
+
+### 25.12. Sessão e expiração de tokens
+
+A sincronização exige uma sessão válida,
+um transporte REST correspondente e uma conta local.
+
+As operações que aguardam o bloqueio não podem
+mudar inadvertidamente para uma sessão substituída.
+
+O logout aguarda pela libertação do bloqueio.
+
+O token é validado antes do pedido incremental
+e novamente antes da persistência.
+
+A expiração do token entre páginas preserva
+os checkpoints anteriormente confirmados.
+
+A associação à conta local é validada na entrada
+do motor e antes da persistência de cada página.
+
+A renovação automática dos tokens permanece
+reservada para o ponto 64.
+
+### 25.13. Falhas, cancelamento e recuperação
+
+Uma falha na recolha ou validação de uma página
+impede a persistência dessa página.
+
+Um conflito de checkpoint impede a atualização
+com dados desatualizados.
+
+O cancelamento antes do COMMIT preserva
+o estado anteriormente confirmado.
+
+O cancelamento depois do COMMIT pode deixar
+os novos dados corretamente persistidos.
+
+A aplicação deve consultar o checkpoint local
+quando o resultado transacional for incerto.
+
+As páginas confirmadas antes de uma falha
+não são revertidas.
+
+A recuperação pode ser executada por uma nova
+instância de SyncEngine, utilizando a mesma
+conta local e o checkpoint persistido.
+
+### 25.14. Entrega, leitura e eliminação de mensagens
+
+A reconciliação recupera os estados atualmente
+autorizados pelo servidor.
+
+O remetente pode consultar os estados autorizados
+dos destinatários.
+
+Cada destinatário recebe os estados que lhe
+são disponibilizados pela API.
+
+A eliminação lógica preserva o identificador
+da mensagem e o timestamp deleted_at,
+removendo o conteúdo do snapshot.
+
+A substituição atómica evita a duplicação
+de mensagens e estados durante a recuperação.
+
+### 25.15. Permissões e participantes
+
+Os eventos de alteração de participantes
+determinam quais as conversas a reconciliar.
+
+Quando uma conversa deixa de estar acessível,
+o cliente remove a respetiva cache local.
+
+A readmissão provoca uma nova recolha do snapshot
+atualmente autorizado pela API.
+
+O cliente não assume continuidade de autorização
+entre períodos distintos de participação.
+
+A visibilidade do histórico após readmissão
+é determinada pelas regras do servidor.
+
+A remoção da cache depende da execução
+da sincronização e não é instantânea.
+
+A gestão automática de permissões e da interface
+continua a ser responsabilidade dos pontos seguintes.
+
+### 25.16. Persistência entre sessões
+
+Os checkpoints e a cache SQLite sobrevivem
+ao logout e à criação de novas sessões.
+
+Um novo login do mesmo utilizador no mesmo servidor
+recupera a identidade da conta local existente.
+
+Uma nova instância REST e um novo SyncEngine
+podem recuperar os eventos pendentes.
+
+O logout não elimina automaticamente a cache.
+
+Os tokens permanecem em memória e não são
+persistidos pelo motor incremental.
+
+### 25.17. Exemplo de utilização
+
+Com uma sessão autenticada e uma conta local:
+
+    engine = SyncEngine(rest, auth)
+
+Para executar a sincronização inicial:
+
+    checkpoint = await engine.full_sync()
+
+Para recuperar alterações posteriores:
+
+    checkpoint = await engine.incremental_sync()
+
+Para processar uma única página:
+
+    result = await engine.incremental_sync_page()
+
+    checkpoint = result.checkpoint
+
+    has_more = result.has_more
+
+A aplicação cliente deverá gerir o ciclo de vida
+do transporte REST e da sessão autenticada.
+
+A execução do motor não determina, por si só,
+a transição do cliente para ONLINE.
+
+### 25.18. Testes automatizados
+
+Distribuição dos 306 novos testes do ponto 61:
+
+| Categoria | Testes |
+|---|---:|
+| Modelos e validação de eventos | 110 |
+| Obtenção de páginas de alterações | 34 |
+| Identificação das conversas afetadas | 15 |
+| Reconciliação das conversas | 72 |
+| Persistência incremental atómica | 14 |
+| Motor de múltiplas páginas | 18 |
+| Concorrência | 6 |
+| Segurança da sessão | 10 |
+| Cancelamento e recuperação | 7 |
+| Segurança e isolamento | 6 |
+| Integração real de conversas e mensagens | 4 |
+| Integração real de estados e eliminação | 4 |
+| Integração real de participantes | 3 |
+| Integração real de paginação e recuperação | 3 |
+| Total | 306 |
+
+Os testes unitários utilizam comunicação HTTP simulada.
+
+Os testes de persistência utilizam SQLite real.
+
+Os 14 testes de integração utilizam a API real
+num servidor temporário na porta 8001.
+
+### 25.19. Resultados da validação
+
+Validação realizada em 2026-12-10:
+
+| Validação | Resultado |
+|---|---|
+| Novos testes unitários incrementais | 292 aprovados |
+| Tempo da regressão unitária incremental | 30.54 segundos |
+| Novos testes de integração real | 14 aprovados |
+| Tempo da integração incremental | 112.19 segundos |
+| Total de novos testes incrementais | 306 aprovados |
+| Regressão integral do cliente | 820 aprovados |
+| Tempo da regressão do cliente | 241.88 segundos |
+| Testes do servidor recolhidos | 490 |
+| Total global recolhido | 1310 |
+| Tempo da recolha global | 4.76 segundos |
+| Erros de recolha | 0 |
+| Integridade SQLite | OK |
+| Compilação Python | OK |
+| Dependências | OK |
+| Imports diretos do servidor ou GUI | Nenhum |
+| Alembic head do servidor | c62a4f901bde |
+| Produção v0.0.4.1 | Ativa e saudável |
+
+A regressão integral do cliente foi executada
+através do ambiente isolado de testes.
+
+A execução conjunta dos 1310 testes permanece
+pendente até ao ponto 68.
+
+### 25.20. Segurança e limitações
+
+A cache SQLite não é encriptada.
+
+A exclusão de campos sensíveis das representações
+repr não impede a exposição através de serialização,
+inspeção de memória ou logging HTTP.
+
+A eliminação lógica de dados não garante
+a eliminação física dos vestígios em disco.
+
+A recolha REST de snapshots não constitui
+uma única transação no servidor.
+
+Alterações concorrentes de permissões podem exigir
+reconciliações posteriores.
+
+Os snapshots são recolhidos sequencialmente
+e mantidos em memória antes da persistência.
+
+Uma conversa pode ser recolhida várias vezes
+quando é afetada por eventos em páginas diferentes.
+
+Ainda não existem limites globais de memória
+ou duração para a operação de sincronização.
+
+Não existe uma auditoria completa de segurança
+ou validação de desempenho em larga escala.
+
+### 25.21. Próximos passos
+
+- Ponto 62: transporte WebSocket e heartbeat.
+- Ponto 63: reconexão automática e backoff.
+- Ponto 64: renovação automática JWT.
+- Ponto 65: recuperação de cursores inválidos ou expirados.
+- Ponto 66: reconciliação automática de permissões.
+- Ponto 67: testes de desconexão e recuperação.
+- Ponto 68: regressão integral global.
+- Ponto 69: documentação final da Fase 6.3.
+
+O motor incremental está implementado e validado.
+
+A integração automática dos mecanismos de comunicação,
+autenticação e sincronização permanece em desenvolvimento.

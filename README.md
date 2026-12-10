@@ -117,10 +117,25 @@ Estado: Em desenvolvimento.
 - Validação de rollback e cancelamento antes e depois do COMMIT.
 - 8 testes de integração real da sincronização inicial aprovados.
 - 209 novos testes do motor de sincronização inicial aprovados.
-- 514 testes automatizados do cliente aprovados.
-- Suite global com 1004 testes identificados.
-- Renovação automática de JWT, reconexão e recuperação incremental planeadas.
-- Regressão integral dos 1004 testes pendente.
+- Motor de sincronização incremental implementado e validado.
+- Validação dos sete tipos de eventos incrementais.
+- Paginação do feed incremental com cursores opacos.
+- Reconciliação seletiva das conversas afetadas.
+- Atualização atómica dos dados e checkpoints por página.
+- Recuperação após falhas, cancelamento e limite de páginas.
+- Proteção contra conflitos de revisão e ciclos de cursores.
+- Isolamento entre utilizadores e servidores.
+- Sincronização de mensagens, entrega, leitura e eliminação lógica.
+- Reconciliação após remoção e readmissão de participantes.
+- Persistência dos checkpoints entre sessões autenticadas.
+- 292 novos testes unitários incrementais aprovados.
+- 14 novos testes de integração incremental real aprovados.
+- 306 novos testes de sincronização incremental aprovados.
+- 820 testes automatizados do cliente aprovados.
+- Suite global com 1310 testes identificados.
+- WebSockets do cliente, heartbeat, reconexão e renovação automática JWT planeados.
+- Recuperação automática de cursores inválidos ou expirados planeada.
+- Regressão integral dos 1310 testes pendente.
 
 #### Arquitetura das aplicações cliente
 
@@ -202,13 +217,29 @@ Executar a integração real da sincronização inicial:
 
     ./scripts/run_tests.sh tests/client/test_sync_integration.py -v
 
+Executar apenas os testes de integração incremental:
+
+    ./scripts/run_tests.sh \\
+        tests/client/test_sync_incremental_integration.py \\
+        tests/client/test_sync_incremental_message_status_integration.py \\
+        tests/client/test_sync_incremental_membership_integration.py \\
+        tests/client/test_sync_incremental_pagination_integration.py -v
+
 A regressão do cliente realizada em 2026-12-09
 confirmou 514 testes aprovados em 101.20 segundos.
 
-A recolha global confirmou 1004 testes sem erros,
-incluindo 490 testes do servidor e 514 testes do cliente.
+A regressão de 2026-12-10 confirmou 820 testes
+do cliente aprovados em 241.88 segundos.
 
-A execução conjunta da suite global permanece pendente.
+A sincronização incremental acrescentou 306 testes,
+incluindo 292 testes unitários e 14 testes de integração real.
+
+A recolha global confirmou 1310 testes sem erros
+em 4.76 segundos, incluindo 490 testes do servidor
+e 820 testes do cliente.
+
+A execução conjunta da suite global permanece pendente
+até ao ponto 68 da Fase 6.3.
 
 ## Teste de persistência
 
