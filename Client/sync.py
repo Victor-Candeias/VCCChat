@@ -695,6 +695,24 @@ class SyncEngine:
     async def full_sync(self) -> SyncCheckpoint:
         """Collect and atomically persist a full account snapshot."""
 
+        return await self._full_sync(
+            only_if_missing=False
+        )
+
+    async def initialize_if_missing(self) -> SyncCheckpoint:
+        """Initialize an account only when its cursor is absent."""
+
+        return await self._full_sync(
+            only_if_missing=True
+        )
+
+    async def _full_sync(
+        self,
+        *,
+        only_if_missing: bool
+    ) -> SyncCheckpoint:
+        """Check and synchronize inside one authenticated scope."""
+
         async with self._auth.local_session(
             rest=self._rest
         ) as (session, storage):
@@ -715,6 +733,16 @@ class SyncEngine:
             expected = await storage.get_checkpoint(
                 account_id
             )
+
+            if only_if_missing and expected.cursor is not None:
+
+                if session.tokens.is_expired():
+
+                    raise AuthStateError(
+                        "Session expired during initialization"
+                    )
+
+                return expected
 
             snapshot = await self._sync.collect_snapshot(
                 access_token=session.tokens.access_token

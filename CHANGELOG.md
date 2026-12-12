@@ -245,6 +245,103 @@ Implemented and validated on 2026-12-10.
 - Exact cursor cycle detection cannot establish semantic cursor progression.
 - Performance and memory limits require further evaluation.
 
+### Python Reference Client - Phase 6.3
+
+#### Added
+
+- Independent asynchronous Python reference client.
+- WebSocket transport and typed WebSocket models.
+- WebSocket authentication.
+- Real-time event processing.
+- WebSocket heartbeat and connection supervision.
+- Reconnection policy and recovery handling.
+- Synchronization coordinator.
+- Initial and incremental synchronization coordination.
+- ClientEngine lifecycle orchestration.
+- Authentication and session lifecycle integration.
+- Session expiration handling.
+- Controlled resource cleanup and shutdown.
+- ClientEngine unit and integration test coverage.
+
+#### Architecture
+
+- Independent client runtime without Server imports.
+- Local SQLite persistence and account isolation.
+- REST and WebSocket communication interfaces.
+- Reusable client core for future desktop interfaces.
+- No GUI framework required at runtime.
+- No test framework required at runtime.
+
+#### Runtime dependencies
+
+Direct dependencies validated with Python 3.13.5:
+
+- aiosqlite 0.22.1.
+- httpx 0.29.0.
+- websockets 17.4.
+
+The validated runtime dependency closure contains
+3 direct and 6 transitive dependencies.
+
+#### Validation
+
+- Server regression: 490 tests passed.
+- Client regression: 1546 tests passed.
+- Full project regression: 2036 tests passed.
+- Failures: 0.
+- Errors: 0.
+- Skips: 0.
+- Full regression duration: 2000.92 seconds.
+- Public interface regression: 176 tests passed.
+- Independent Python environment: validated.
+- Independent package consistency: validated.
+- Client module imports: 15 modules validated.
+- Client CLI: validated.
+- SQLite persistence and integrity: validated.
+- REST lifecycle: validated.
+- WebSocket lifecycle: validated.
+- Reconnection policy: validated.
+- ClientEngine lifecycle: validated.
+
+The public interface regression reused existing tests
+and does not increase the total of 2036 tests.
+
+Dependency isolation was verified using previously
+validated runtime packages, without system site-packages,
+network downloads or new network connections.
+
+#### Documentation
+
+- ClientEngine usage documentation added.
+- Public interfaces and lifecycle documented.
+- Configuration, authentication and synchronization examples.
+- Reconnection and shutdown guidance.
+- Future graphical integration guidance.
+- Six Python documentation examples checked for syntax.
+- [CLIENT-ENGINE-v0.0.5](docs/CLIENT-ENGINE-v0.0.5.md).
+
+#### Phase 6.3 Closure
+
+- Final technical validation completed successfully.
+- All 185 repository files audited.
+- Python source syntax validated: 154 files.
+- Public ClientEngine interfaces validated.
+- Documentation examples and links validated.
+- Repository integrity verified using SHA-256 manifests.
+- Previous full regression: 2036 tests passed.
+- Previous public interface regression: 176 tests passed.
+- Removed one trailing blank line from Client/websocket.py.
+- Python AST and 49 compiled code objects remained identical.
+- No new full regression executed for the closure changes.
+- Production service and deployment remain unchanged.
+- Phase 6.3 implementation and documentation recorded in the closing commit.
+
+#### Deferred
+
+- Native Windows platform validation.
+- Desktop graphical user interfaces.
+- Android application development.
+
 ## [0.0.4.1] - 2026-12-07
 
 ### Fixed

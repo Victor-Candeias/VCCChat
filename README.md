@@ -155,6 +155,123 @@ como referência.
 A interface gráfica Desktop e a aplicação Android
 ainda não estão implementadas.
 
+### Cliente Python - Fase 6.3
+
+O VCCChat disponibiliza um cliente de referência em Python,
+independente da implementação do servidor e de frameworks
+gráficos.
+
+O ClientEngine constitui o núcleo reutilizável para futuras
+aplicações desktop Windows e Linux.
+
+#### Funcionalidades implementadas
+
+- Configuração e gestão do estado do cliente.
+- Autenticação e gestão do ciclo de vida da sessão.
+- Comunicação REST assíncrona.
+- Persistência local SQLite.
+- Isolamento dos dados locais por conta.
+- Sincronização inicial e incremental persistente.
+- Recuperação e reconciliação da sincronização.
+- Transporte e autenticação WebSocket.
+- Processamento de eventos em tempo real.
+- Heartbeat e monitorização da ligação.
+- Supervisão WebSocket e políticas de reconexão.
+- Coordenação dos processos de sincronização.
+- ClientEngine para gestão do ciclo de vida do cliente.
+- Recuperação após falhas de comunicação.
+- Tratamento da expiração da sessão.
+- Encerramento controlado dos recursos.
+
+#### Arquitetura
+
+| Componente | Responsabilidade |
+| --- | --- |
+| ClientEngine | Coordenação do ciclo de vida |
+| Authentication | Autenticação e gestão da sessão |
+| REST | Comunicação com a API HTTP |
+| SQLite Storage | Persistência local e isolamento por conta |
+| Synchronization | Sincronização inicial e incremental |
+| WebSocket Transport | Comunicação em tempo real |
+| WebSocket Supervisor | Supervisão e reconexão |
+| Sync Coordinator | Coordenação da sincronização |
+
+#### Dependências
+
+Ambiente validado: Python 3.13.5.
+
+| Dependência direta | Versão validada |
+| --- | --- |
+| aiosqlite | 0.22.1 |
+| httpx | 0.29.0 |
+| websockets | 17.4 |
+
+Instalação das dependências do cliente:
+
+`python -m pip install -r Client/requirements.txt`
+
+A auditoria identificou 3 dependências diretas e
+6 dependências transitivas, totalizando 9 dependências
+de runtime.
+
+O cliente não necessita dos componentes do servidor,
+de frameworks gráficos ou do pytest em runtime.
+
+#### Interface de linha de comandos
+
+- Versão: `python -m Client --version`
+- Ajuda: `python -m Client --help`
+
+Versão validada: VCCChat Client 0.0.5.
+
+#### Validação da fase 6.3
+
+| Conjunto de testes | Aprovados |
+| --- | ---: |
+| Servidor | 490 |
+| Cliente | 1546 |
+| Total | 2036 |
+
+- Falhas: 0.
+- Erros: 0.
+- Skips: 0.
+- Regressão integral: 2000.92 segundos.
+- Regressão das interfaces públicas: 176 testes aprovados.
+- Importação independente dos 15 módulos: validada.
+- Compatibilidade das dependências: validada.
+- Persistência e integridade SQLite: validadas.
+- Ciclos de vida REST e WebSocket: validados.
+- Ciclo de vida do ClientEngine: validado.
+- Política de reconexão: validada.
+- Independência do servidor: validada.
+- Independência de frameworks gráficos: validada.
+
+Os 176 testes das interfaces públicas reutilizam testes
+existentes e não aumentam o total de 2036 testes.
+
+A auditoria das dependências foi realizada num ambiente
+Python isolado, sem system site-packages, utilizando
+pacotes previamente validados.
+
+Não foram realizados downloads, instalações de raiz
+a partir de PyPI ou novas ligações de rede nessa auditoria.
+
+Documentação da sincronização:
+
+[CLIENT-SYNC-v0.0.5](docs/CLIENT-SYNC-v0.0.5.md).
+
+Documentação detalhada de utilização do ClientEngine:
+
+[CLIENT-ENGINE-v0.0.5](docs/CLIENT-ENGINE-v0.0.5.md).
+
+A validação técnica final da fase 6.3 foi concluída com sucesso.
+
+O encerramento formal desta fase fica registado no commit local de encerramento.
+
+As interfaces gráficas Windows, Linux e Android não
+fazem parte desta entrega. A compatibilidade nativa
+em Windows permanece por validar.
+
 ## Arquitetura atual
 
 | Componente | Tecnologia |
