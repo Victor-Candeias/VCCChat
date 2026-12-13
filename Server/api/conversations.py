@@ -4,7 +4,7 @@ from fastapi import (
     APIRouter, Depends, HTTPException, Query
 )
 
-from sqlalchemy import select
+from sqlalchemy import select, delete
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -22,6 +22,12 @@ from Server.schemas.conversation import (
 )
 
 from Server.security.auth import get_current_user
+
+from Server.services.sync_changes import (
+    record_sync_changes,
+    record_conversation_sync_change,
+    acquire_sync_write_lock
+)
 
 from Server.services.conversation import (
     require_membership,
@@ -152,6 +158,14 @@ async def create_conversation(
                 )
             )
 
+        await record_sync_changes(
+            db=db,
+            event_type="conversation.created",
+            conversation_id=conversation.id,
+            recipient_ids=member_ids | {current_user_id},
+            subject_user_id=current_user_id
+        )
+
         await db.commit()
 
     except IntegrityError:
@@ -277,6 +291,8 @@ async def add_member(
     db: AsyncSession = Depends(get_db)
 ):
 
+    await acquire_sync_write_lock(db)
+
     await require_group_admin(
         db,
         conversation_id,
@@ -315,7 +331,18 @@ async def add_member(
     db.add(member)
 
     try:
+
+        await db.flush()
+
+        await record_conversation_sync_change(
+            db=db,
+            event_type="conversation.member_added",
+            conversation_id=conversation_id,
+            subject_user_id=user_id
+        )
+
         await db.commit()
+
     except IntegrityError:
         await db.rollback()
 
@@ -338,6 +365,8 @@ async def remove_member(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ):
+
+    await acquire_sync_write_lock(db)
 
     _, current_member = await require_group_admin(
         db,
@@ -375,7 +404,35 @@ async def remove_member(
             detail="Admins cannot remove other admins"
         )
 
-    await db.delete(member)
+    statement = (
+        delete(ConversationMember)
+        .where(
+            ConversationMember.id == member.id
+        )
+        .returning(ConversationMember.id)
+    )
+
+    result = await db.execute(statement)
+
+    removed_id = result.scalar_one_or_none()
+
+    if removed_id is None:
+
+        await db.rollback()
+
+        raise HTTPException(
+            status_code=404,
+            detail="Member not found"
+        )
+
+    await record_conversation_sync_change(
+        db=db,
+        event_type="conversation.member_removed",
+        conversation_id=conversation_id,
+        additional_recipient_ids=[user_id],
+        subject_user_id=user_id
+    )
+
     await db.commit()
 
     return {

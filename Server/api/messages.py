@@ -1,7 +1,8 @@
 from fastapi import (
     APIRouter,
     Depends,
-    Response
+    Response,
+    Request
 )
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -18,6 +19,14 @@ from Server.schemas.message import (
 from Server.services.message import (
     send_message
 )
+
+from Server.realtime.message_publisher import (
+    publish_message_created,
+    publish_message_status,
+    publish_message_deleted
+)
+
+from Server.realtime.events import EventType
 
 
 router = APIRouter(
@@ -44,6 +53,7 @@ async def create_message(
     conversation_id: str,
     data: MessageCreate,
     response: Response,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ):
@@ -56,7 +66,19 @@ async def create_message(
     )
 
     if not created:
+
         response.status_code = 200
+
+    else:
+
+        manager = (
+            request.app.state.connection_manager
+        )
+
+        await publish_message_created(
+            manager,
+            message
+        )
 
     return message
 
@@ -140,6 +162,7 @@ from Server.services.message import (
 )
 async def confirm_message_delivery(
     message_id: str,
+    request: Request,
 
     current_user: User = Depends(
         get_current_user
@@ -148,11 +171,21 @@ async def confirm_message_delivery(
     db: AsyncSession = Depends(get_db)
 ):
 
-    return await mark_message_delivered(
+    status, changed = await mark_message_delivered(
         db,
         message_id,
         current_user.id
     )
+
+    if changed:
+
+        await publish_message_status(
+            request.app.state.connection_manager,
+            status,
+            EventType.MESSAGE_DELIVERED
+        )
+
+    return status
 
 
 @router.post(
@@ -161,6 +194,7 @@ async def confirm_message_delivery(
 )
 async def confirm_message_read(
     message_id: str,
+    request: Request,
 
     current_user: User = Depends(
         get_current_user
@@ -169,11 +203,21 @@ async def confirm_message_read(
     db: AsyncSession = Depends(get_db)
 ):
 
-    return await mark_message_read(
+    status, changed = await mark_message_read(
         db,
         message_id,
         current_user.id
     )
+
+    if changed:
+
+        await publish_message_status(
+            request.app.state.connection_manager,
+            status,
+            EventType.MESSAGE_READ
+        )
+
+    return status
 
 
 @router.get(
@@ -225,6 +269,7 @@ from Server.services.message import (
 )
 async def remove_message(
     message_id: str,
+    request: Request,
 
     current_user: User = Depends(
         get_current_user
@@ -233,8 +278,17 @@ async def remove_message(
     db: AsyncSession = Depends(get_db)
 ):
 
-    return await delete_message(
+    message, changed = await delete_message(
         db,
         message_id,
         current_user.id
     )
+
+    if changed:
+
+        await publish_message_deleted(
+            request.app.state.connection_manager,
+            message
+        )
+
+    return message
