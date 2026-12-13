@@ -35,7 +35,7 @@ from Server.services.sync_retention_worker import (
 )
 
 APP_NAME = "VCCChat Server"
-APP_VERSION = "0.0.4.1"
+APP_VERSION = "0.0.5.1"
 
 
 @asynccontextmanager

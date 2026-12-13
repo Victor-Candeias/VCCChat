@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.0.5.1]
+
+### Fixed
+
+- Report the server version as `0.0.5.1` in `/api/v1/server/info`, the root response, and the OpenAPI metadata. The server previously reported `0.0.4.1` in the v0.0.5 release.
+
 ## v0.0.5 - SEC-001 security correction
 
 - Bind V3 cursors to persistent history generations.
