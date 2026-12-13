@@ -11,9 +11,10 @@
 - Prevent premature ONLINE status.
 - Integrate RESYNC_REQUIRED failure handling.
 - Add offline restore generation rotation.
-- Add 16 permanent regression tests.
-- 135 accumulated targeted checks passed.
-- Updated full regression and release approval pending.
+- SEC-001 technically approved after 187 targeted checks and 68 new permanent tests passed.
+- Final corrected release regressions: 527 Server tests and 1,577 Client tests passed (2,104 total), with no failures, errors, or skips.
+- Migration and backup/rollback rehearsals passed on synthetic SQLite databases.
+- Production deployment remains pending.
 
 See [SEC-001](docs/SEC-001-v0.0.5.md).
 
@@ -250,7 +251,7 @@ Implemented and validated on 2026-12-10.
 - Dependency and architecture validation passed.
 - Alembic head remains c62a4f901bde.
 - Production v0.0.4.1 remained active and healthy.
-- Complete global execution remains pending until point 68.
+- At this historical milestone, complete global execution remained pending until point 68.
 
 ### Incremental synchronization limitations
 

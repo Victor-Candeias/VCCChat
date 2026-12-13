@@ -1,14 +1,14 @@
 # VCCChat
 
-> **v0.0.5 - Atualizacao de seguranca SEC-001**
+> **v0.0.5 — Atualização de segurança SEC-001**
 >
-> Cursores V3 associados a geracoes persistentes.
-> Recuperacao automatica e rotacao apos restauro implementadas.
-> 135 verificacoes especificas acumuladas aprovadas.
-> 16 novos testes permanentes.
-> Regressao integral corrigida e deployment pendentes.
+> Cursores V3 associados a gerações persistentes.
+> Recuperação automática e rotação após restauro implementadas.
+> SEC-001 aprovada: 187 verificações específicas e 68 novos testes permanentes aprovados.
+> Regressões finais: 527 testes Server e 1 577 testes Client, 2 104 aprovados no total.
+> Deployment em produção pendente. A versão em produção continua a ser a v0.0.4.1.
 >
-> [Documentacao SEC-001](docs/SEC-001-v0.0.5.md)
+> [Documentação SEC-001](docs/SEC-001-v0.0.5.md)
 
 **VCCChat — Private. Secure. Connected.**
 
@@ -145,7 +145,7 @@ Estado: Em desenvolvimento.
 - Suite global com 1310 testes identificados.
 - WebSockets do cliente, heartbeat, reconexão e renovação automática JWT planeados.
 - Recuperação automática de cursores inválidos ou expirados planeada.
-- Regressão integral dos 1310 testes pendente.
+- Neste marco histórico, a execução conjunta dos 1310 testes ainda estava pendente. A regressão final da versão corrigida aprovou 2 104 testes nas suites Server e Client.
 
 #### Arquitetura das aplicações cliente
 
@@ -365,8 +365,9 @@ A recolha global confirmou 1310 testes sem erros
 em 4.76 segundos, incluindo 490 testes do servidor
 e 820 testes do cliente.
 
-A execução conjunta da suite global permanece pendente
-até ao ponto 68 da Fase 6.3.
+A recolha de 1310 testes corresponde a esse marco histórico.
+A regressão final da versão corrigida foi executada em duas suites,
+com 527 testes Server e 1 577 testes Client aprovados (2 104 no total).
 
 ## Teste de persistência
 
