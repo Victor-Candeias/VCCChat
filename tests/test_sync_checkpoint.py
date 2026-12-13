@@ -1,3 +1,5 @@
+from tests.sync_cursor_helpers import read_test_generation
+
 from Server.security.sync_cursor import decode_sync_cursor
 
 import asyncio
@@ -118,7 +120,7 @@ def test_checkpoint_matches_persistent_sequence(
         user
     )
 
-    assert decode_sync_cursor(cursor, user['user_id']) == sequence
+    assert decode_sync_cursor(cursor, user['user_id'], generation_id=read_test_generation()) == sequence
 
 
 def test_checkpoint_is_read_only(
@@ -142,7 +144,7 @@ def test_checkpoint_is_read_only(
 
     assert before == after
 
-    assert decode_sync_cursor(first, accounts['alice']['user_id']) == decode_sync_cursor(second, accounts['alice']['user_id'])
+    assert decode_sync_cursor(first, accounts['alice']['user_id'], generation_id=read_test_generation()) == decode_sync_cursor(second, accounts['alice']['user_id'], generation_id=read_test_generation())
 
 
 def test_checkpoint_is_user_specific(
@@ -164,9 +166,9 @@ def test_checkpoint_is_user_specific(
 
     assert alice != bob
 
-    assert decode_sync_cursor(alice, accounts['alice']['user_id']) == sequence
+    assert decode_sync_cursor(alice, accounts['alice']['user_id'], generation_id=read_test_generation()) == sequence
 
-    assert decode_sync_cursor(bob, accounts['bob']['user_id']) == sequence
+    assert decode_sync_cursor(bob, accounts['bob']['user_id'], generation_id=read_test_generation()) == sequence
 
 
 def test_checkpoint_advances_after_message(
@@ -199,9 +201,9 @@ def test_checkpoint_advances_after_message(
 
     assert after_sequence > before_sequence
 
-    assert decode_sync_cursor(before_cursor, user['user_id']) < decode_sync_cursor(after_cursor, user['user_id'])
+    assert decode_sync_cursor(before_cursor, user['user_id'], generation_id=read_test_generation()) < decode_sync_cursor(after_cursor, user['user_id'], generation_id=read_test_generation())
 
-    assert decode_sync_cursor(after_cursor, user['user_id']) == after_sequence
+    assert decode_sync_cursor(after_cursor, user['user_id'], generation_id=read_test_generation()) == after_sequence
 
 
 def test_checkpoint_supports_zero_sequence():
@@ -214,10 +216,7 @@ def test_checkpoint_supports_zero_sequence():
 
         db = AsyncMock()
 
-        db.get.return_value = SimpleNamespace(
-            last_sequence_id=0,
-            min_valid_sequence_id=0
-        )
+        db.get.return_value = SimpleNamespace(last_sequence_id=0, min_valid_sequence_id=0, generation_id=TEST_GENERATION)
 
         response = Response()
 
@@ -227,7 +226,7 @@ def test_checkpoint_supports_zero_sequence():
             db=db
         )
 
-        assert decode_sync_cursor(result.cursor, user.id) == 0
+        assert decode_sync_cursor(result.cursor, user.id, generation_id=TEST_GENERATION) == 0
 
         assert len(result.cursor) == 71
 
@@ -274,3 +273,6 @@ def test_checkpoint_missing_state_returns_500():
         db.add.assert_not_called()
 
     asyncio.run(run())
+
+
+TEST_GENERATION = 'e0d473ea-67f7-4bc6-a8a7-bcd9d032a273'

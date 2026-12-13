@@ -15,7 +15,7 @@ from fastapi import HTTPException
 from Server.security.auth import settings
 
 
-CURSOR_VERSION = 2
+CURSOR_VERSION = 3
 
 CURSOR_MAX_LENGTH = 256
 
@@ -23,7 +23,7 @@ CURSOR_LENGTH = 71
 
 MAX_SEQUENCE_ID = (2 ** 63) - 1
 
-CURSOR_KEY_CONTEXT = b"VCCChat:sync-cursor:v2:key"
+CURSOR_KEY_CONTEXT = b"VCCChat:sync-cursor:v3:key"
 
 CURSOR_FORMAT = ">16sQ"
 
@@ -43,7 +43,7 @@ CURSOR_BINARY_SIZE = (
 )
 
 CURSOR_AAD = (
-    b"VCCChat:sync-cursor:v2:"
+    b"VCCChat:sync-cursor:v3:"
     + bytes([CURSOR_VERSION])
 )
 
@@ -60,7 +60,34 @@ def invalid_cursor():
     )
 
 
-def get_encryption_key() -> bytes:
+def generation_context(generation_id: str) -> bytes:
+    """Return canonical bytes for a persistent history generation."""
+
+    if not isinstance(generation_id, str):
+        raise RuntimeError(
+            "Invalid synchronization history generation"
+        )
+
+    try:
+        generation = UUID(generation_id)
+
+    except ValueError:
+        raise RuntimeError(
+            "Invalid synchronization history generation"
+        ) from None
+
+    if (
+        generation.version != 4
+        or str(generation) != generation_id
+    ):
+        raise RuntimeError(
+            "Invalid synchronization history generation"
+        )
+
+    return generation.bytes
+
+
+def get_encryption_key(generation_id: str) -> bytes:
 
     secret = settings.JWT_SECRET_KEY.encode(
         "utf-8"
@@ -74,7 +101,9 @@ def get_encryption_key() -> bytes:
 
     return hmac.digest(
         secret,
-        CURSOR_KEY_CONTEXT,
+        CURSOR_KEY_CONTEXT
+        + b"\x00"
+        + generation_context(generation_id),
         "sha256"
     )
 
@@ -130,7 +159,9 @@ def decode_base64(value: str) -> bytes:
 
 def encode_sync_cursor(
     user_id: str,
-    sequence_id: int
+    sequence_id: int,
+    *,
+    generation_id: str
 ) -> str:
 
     validate_sequence_id(sequence_id)
@@ -146,7 +177,7 @@ def encode_sync_cursor(
     nonce = os.urandom(NONCE_SIZE)
 
     cipher = AESGCM(
-        get_encryption_key()
+        get_encryption_key(generation_id)
     )
 
     encrypted = cipher.encrypt(
@@ -164,7 +195,9 @@ def encode_sync_cursor(
 
 def decode_sync_cursor(
     cursor: str,
-    user_id: str
+    user_id: str,
+    *,
+    generation_id: str
 ) -> int:
 
     try:
@@ -204,7 +237,7 @@ def decode_sync_cursor(
         ]
 
         cipher = AESGCM(
-            get_encryption_key()
+            get_encryption_key(generation_id)
         )
 
         payload = cipher.decrypt(

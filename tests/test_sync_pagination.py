@@ -1,3 +1,5 @@
+from tests.sync_cursor_helpers import read_test_generation
+
 from Server.security.sync_cursor import (
     decode_sync_cursor
 )
@@ -40,15 +42,9 @@ def collect_pages(
             limit=limit
         )
 
-        previous = decode_sync_cursor(
-            cursor,
-            user["user_id"]
-        )
+        previous = decode_sync_cursor(cursor, user['user_id'], generation_id=read_test_generation())
 
-        current = decode_sync_cursor(
-            page["next_cursor"],
-            user["user_id"]
-        )
+        current = decode_sync_cursor(page['next_cursor'], user['user_id'], generation_id=read_test_generation())
 
         assert current >= previous
 
@@ -148,7 +144,7 @@ def test_pagination_retry_same_cursor(
         limit=2
     )
 
-    assert ({k: v for k, v in first.items() if k != 'next_cursor'} == {k: v for k, v in retry.items() if k != 'next_cursor'} and decode_sync_cursor(first['next_cursor'], user['user_id']) == decode_sync_cursor(retry['next_cursor'], user['user_id']))
+    assert ({k: v for k, v in first.items() if k != 'next_cursor'} == {k: v for k, v in retry.items() if k != 'next_cursor'} and decode_sync_cursor(first['next_cursor'], user['user_id'], generation_id=read_test_generation()) == decode_sync_cursor(retry['next_cursor'], user['user_id'], generation_id=read_test_generation()))
 
     assert first["has_more"]
 
@@ -349,10 +345,7 @@ def test_pagination_ignores_unauthorized_gaps(
 
     sequence, _ = read_sync_state()
 
-    assert decode_sync_cursor(
-        cursor,
-        user["user_id"]
-    ) == sequence
+    assert decode_sync_cursor(cursor, user['user_id'], generation_id=read_test_generation()) == sequence
 
 
 def test_pagination_checkpoint_before_conversation(
@@ -433,7 +426,7 @@ def test_pagination_replay_old_cursor(
 
     assert first == second
 
-    assert decode_sync_cursor(first_cursor, user['user_id']) == decode_sync_cursor(second_cursor, user['user_id'])
+    assert decode_sync_cursor(first_cursor, user['user_id'], generation_id=read_test_generation()) == decode_sync_cursor(second_cursor, user['user_id'], generation_id=read_test_generation())
 
     assert len(first) == 3
 
@@ -533,4 +526,4 @@ def test_pagination_does_not_modify_sync_state(
 
     assert first == second
 
-    assert decode_sync_cursor(first_cursor, user['user_id']) == decode_sync_cursor(second_cursor, user['user_id'])
+    assert decode_sync_cursor(first_cursor, user['user_id'], generation_id=read_test_generation()) == decode_sync_cursor(second_cursor, user['user_id'], generation_id=read_test_generation())

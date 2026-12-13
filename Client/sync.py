@@ -17,6 +17,7 @@ from Client.rest import (
     RestHTTPError,
     RestProtocolError
 )
+from Client.rest import SyncCursorError
 
 from Client.sync_models import (
     SyncChangesPage,
@@ -692,6 +693,8 @@ class SyncEngine:
 
         self._sync = SyncClient(rest)
 
+        self._on_cursor_rejected = None
+
     async def full_sync(self) -> SyncCheckpoint:
         """Collect and atomically persist a full account snapshot."""
 
@@ -744,33 +747,59 @@ class SyncEngine:
 
                 return expected
 
-            snapshot = await self._sync.collect_snapshot(
-                access_token=session.tokens.access_token
+            return await self._replace_full_snapshot(
+                session,
+                storage,
+                expected
             )
 
-            if (
-                await storage.get_account_id(
-                    session.user.id
-                )
-                != account_id
-            ):
+    async def _replace_full_snapshot(
+        self,
+        session,
+        storage,
+        expected: SyncCheckpoint
+    ) -> SyncCheckpoint:
+        """Replace a snapshot inside an existing session scope."""
 
-                raise AuthStateError(
-                    "Authenticated local account changed"
-                )
+        account_id = session.account_id
 
-            if session.tokens.is_expired():
-
-                raise AuthStateError(
-                    "Session expired during synchronization"
-                )
-
-            return await storage.apply_full_snapshot(
-                account_id,
-                expected=expected,
-                checkpoint_cursor=snapshot.checkpoint_cursor,
-                snapshots=snapshot.snapshots
+        if expected.account_id != account_id:
+            raise AuthStateError(
+                "Synchronization checkpoint account mismatch"
             )
+
+        if session.tokens.is_expired():
+            raise AuthStateError(
+                "Session expired before synchronization"
+            )
+
+        snapshot = await self._sync.collect_snapshot(
+            access_token=session.tokens.access_token
+        )
+
+        if (
+            await storage.get_account_id(
+                session.user.id
+            )
+            != account_id
+        ):
+
+            raise AuthStateError(
+                "Authenticated local account changed"
+            )
+
+        if session.tokens.is_expired():
+
+            raise AuthStateError(
+                "Session expired during synchronization"
+            )
+
+        return await storage.apply_full_snapshot(
+            account_id,
+            expected=expected,
+            checkpoint_cursor=snapshot.checkpoint_cursor,
+            snapshots=snapshot.snapshots
+        )
 
     async def incremental_sync(
         self,
@@ -820,14 +849,45 @@ class SyncEngine:
                 expected.cursor
             }
 
+            recovery_attempted = False
+
             for _ in range(max_pages):
 
-                result = await self._sync_incremental_page(
-                    session,
-                    storage,
-                    expected,
-                    seen_cursors=seen_cursors
-                )
+                while True:
+
+                    try:
+
+                        result = await self._sync_incremental_page(
+                            session,
+                            storage,
+                            expected,
+                            seen_cursors=seen_cursors
+                        )
+
+                    except SyncCursorError:
+
+                        if self._on_cursor_rejected is not None:
+                            self._on_cursor_rejected()
+
+                        if recovery_attempted:
+                            raise
+
+                        recovery_attempted = True
+
+                        # Preserve the old cache until a complete
+                        # replacement is available and validated.
+                        expected = await self._replace_full_snapshot(
+                            session,
+                            storage,
+                            expected
+                        )
+
+                        seen_cursors = {expected.cursor}
+
+                        continue
+
+                    break
+
 
                 expected = result.checkpoint
 

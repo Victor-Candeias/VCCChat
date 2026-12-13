@@ -1,3 +1,6 @@
+from contextlib import closing
+from uuid import UUID, uuid4
+
 import os
 import sqlite3
 import subprocess
@@ -13,6 +16,8 @@ ROOT = Path(__file__).resolve().parents[1]
 PREVIOUS_REVISION = "a044cea9f68d"
 
 SYNC_REVISION = "c62a4f901bde"
+
+GENERATION_REVISION = "d71b9e204acf"
 
 
 def run_alembic(database_path, *arguments):
@@ -48,7 +53,7 @@ def migrated_database(tmp_path):
     run_alembic(
         database_path,
         "upgrade",
-        SYNC_REVISION
+        GENERATION_REVISION
     )
 
     return database_path
@@ -89,7 +94,7 @@ def test_sync_migration_upgrade(tmp_path):
     run_alembic(
         database_path,
         "upgrade",
-        SYNC_REVISION
+        GENERATION_REVISION
     )
 
     with sqlite3.connect(database_path) as connection:
@@ -128,18 +133,31 @@ def test_sync_state_initialized(migrated_database):
 
         assert rows == [(1, 0, 0)]
 
+        generation = connection.execute(
+            "SELECT generation_id FROM sync_state WHERE id = 1"
+        ).fetchone()[0]
+
+        assert UUID(generation).version == 4
+        assert str(UUID(generation)) == generation
+
 
 def test_sync_state_singleton(migrated_database):
 
     with sqlite3.connect(migrated_database) as connection:
 
-        with pytest.raises(sqlite3.IntegrityError):
+        with pytest.raises(sqlite3.IntegrityError, match="ck_sync_state_singleton"):
 
             connection.execute(
                 """
-                INSERT INTO sync_state
-                VALUES (2, 0, 0)
-                """
+                INSERT INTO sync_state (
+                    id,
+                    last_sequence_id,
+                    min_valid_sequence_id,
+                    generation_id
+                )
+                VALUES (2, 0, 0, ?)
+                """,
+                (str(uuid4()),)
             )
 
 
@@ -276,3 +294,157 @@ def test_sync_alembic_metadata(migrated_database):
         migrated_database,
         "check"
     )
+
+
+
+def read_generation_state(database):
+
+    with closing(sqlite3.connect(database)) as connection:
+
+        rows = connection.execute(
+            """
+            SELECT id,
+                   last_sequence_id,
+                   min_valid_sequence_id,
+                   generation_id
+            FROM sync_state
+            """
+        ).fetchall()
+
+        assert len(rows) == 1
+
+        generation = rows[0][3]
+
+        assert UUID(generation).version == 4
+        assert str(UUID(generation)) == generation
+
+        return rows[0]
+
+
+def read_migration_history(database):
+
+    with closing(sqlite3.connect(database)) as connection:
+
+        assert connection.execute(
+            "PRAGMA integrity_check"
+        ).fetchall() == [("ok",)]
+
+        assert not connection.execute(
+            "PRAGMA foreign_key_check"
+        ).fetchall()
+
+        events = connection.execute(
+            "SELECT * FROM sync_changes ORDER BY sequence_id"
+        ).fetchall()
+
+        sequence = connection.execute(
+            """
+            SELECT seq
+            FROM sqlite_sequence
+            WHERE name = 'sync_changes'
+            """
+        ).fetchall()
+
+        return events, sequence
+
+
+def test_generation_upgrade_preserves_history(tmp_path):
+
+    database = tmp_path / "generation_upgrade.db"
+
+    run_alembic(database, "upgrade", SYNC_REVISION)
+
+    with closing(sqlite3.connect(database)) as connection:
+
+        first = insert_change(connection)
+        second = insert_change(connection)
+
+        assert second > first
+
+        connection.execute(
+            """
+            UPDATE sync_state
+            SET last_sequence_id = ?,
+                min_valid_sequence_id = ?
+            WHERE id = 1
+            """,
+            (second, first)
+        )
+
+        connection.commit()
+
+    expected_history = read_migration_history(database)
+
+    run_alembic(database, "upgrade", GENERATION_REVISION)
+
+    initial = read_generation_state(database)
+
+    assert initial[:3] == (1, second, first)
+    assert read_migration_history(database) == expected_history
+
+    run_alembic(database, "check")
+
+    run_alembic(database, "downgrade", SYNC_REVISION)
+
+    with closing(sqlite3.connect(database)) as connection:
+
+        columns = {
+            row[1]
+            for row in connection.execute(
+                "PRAGMA table_info(sync_state)"
+            )
+        }
+
+        assert "generation_id" not in columns
+
+        assert connection.execute(
+            """
+            SELECT id, last_sequence_id, min_valid_sequence_id
+            FROM sync_state
+            """
+        ).fetchall() == [(1, second, first)]
+
+    assert read_migration_history(database) == expected_history
+
+    run_alembic(database, "upgrade", GENERATION_REVISION)
+
+    current = read_generation_state(database)
+
+    assert current[:3] == initial[:3]
+    assert current[3] != initial[3]
+
+    assert read_migration_history(database) == expected_history
+
+    run_alembic(database, "check")
+
+    with closing(sqlite3.connect(database)) as connection:
+
+        third = insert_change(connection)
+
+        assert third > second
+
+        connection.rollback()
+
+
+def test_generation_not_nullable(migrated_database):
+
+    before = read_generation_state(migrated_database)
+
+    with closing(sqlite3.connect(migrated_database)) as connection:
+
+        with pytest.raises(
+            sqlite3.IntegrityError,
+            match="NOT NULL constraint failed: sync_state.generation_id"
+        ):
+
+            connection.execute(
+                """
+                UPDATE sync_state
+                SET generation_id = NULL
+                WHERE id = 1
+                """
+            )
+
+        connection.rollback()
+
+    assert read_generation_state(migrated_database) == before

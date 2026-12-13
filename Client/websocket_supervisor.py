@@ -703,6 +703,18 @@ class WebSocketSupervisor:
 
         return True
 
+    def _invalidate_recovery(self, generation: int) -> bool:
+        """Invalidate only the current connection's recovery."""
+
+        if not self.is_current_generation(generation):
+            return False
+
+        if self._confirmed_generation == generation:
+            self._confirmed_generation = None
+            self._publish_status()
+
+        return True
+
     def confirm_recovery(
         self,
         generation: int

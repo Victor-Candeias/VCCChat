@@ -15,6 +15,8 @@ from Client.auth import (
 )
 from Client.config import ClientConfig
 from Client.rest import RestClient, RestHTTPError
+
+from Client.rest import SyncCursorError
 from Client.state import ClientState
 from Client.sync_coordinator import SynchronizationCoordinator
 
@@ -506,6 +508,11 @@ class ClientEngine:
 
                 recovered = (
                     status.recovered
+                    and getattr(
+                        self._coordinator,
+                        "_resync_required",
+                        False
+                    ) is not True
                     and task is not None
                     and not task.done()
                     and self.is_authenticated
@@ -653,11 +660,21 @@ class ClientEngine:
                 )
             )
 
-            self._sync_failure_state = (
-                ClientState.AUTH_REQUIRED
-                if auth_required
-                else ClientState.DISCONNECTED
+            resync_required = (
+                isinstance(error, SyncCursorError)
+                or getattr(
+                    coordinator,
+                    "_resync_required",
+                    False
+                ) is True
             )
+
+            if auth_required:
+                self._sync_failure_state = ClientState.AUTH_REQUIRED
+            elif resync_required:
+                self._sync_failure_state = ClientState.RESYNC_REQUIRED
+            else:
+                self._sync_failure_state = ClientState.DISCONNECTED
 
             if auth_required:
 

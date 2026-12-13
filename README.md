@@ -1,5 +1,15 @@
 # VCCChat
 
+> **v0.0.5 - Atualizacao de seguranca SEC-001**
+>
+> Cursores V3 associados a geracoes persistentes.
+> Recuperacao automatica e rotacao apos restauro implementadas.
+> 135 verificacoes especificas acumuladas aprovadas.
+> 16 novos testes permanentes.
+> Regressao integral corrigida e deployment pendentes.
+>
+> [Documentacao SEC-001](docs/SEC-001-v0.0.5.md)
+
 **VCCChat — Private. Secure. Connected.**
 
 VCCChat é uma aplicação de comunicação e mensagens

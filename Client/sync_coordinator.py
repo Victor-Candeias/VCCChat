@@ -88,6 +88,8 @@ class SynchronizationCoordinator:
 
         self._synchronizing = False
 
+        self._resync_required = False
+
     @property
     def running(self) -> bool:
 
@@ -122,6 +124,12 @@ class SynchronizationCoordinator:
                 "WebSocket and REST sessions do not match"
             )
 
+    def _mark_resync_required(self, generation: int):
+        """Mark account recovery as incomplete."""
+
+        self._resync_required = True
+        self._supervisor._invalidate_recovery(generation)
+
     async def _synchronize(self, generation: int):
 
         self._synchronizing = True
@@ -151,7 +159,14 @@ class SynchronizationCoordinator:
 
                 self._validate_generation(generation)
 
-            await self._engine.incremental_sync()
+            self._engine._on_cursor_rejected = (
+                lambda: self._mark_resync_required(generation)
+            )
+
+            try:
+                await self._engine.incremental_sync()
+            finally:
+                self._engine._on_cursor_rejected = None
 
         finally:
 
@@ -218,6 +233,8 @@ class SynchronizationCoordinator:
             if not supervisor.confirm_recovery(generation):
 
                 return
+
+            self._resync_required = False
 
             try:
 

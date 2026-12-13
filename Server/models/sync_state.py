@@ -1,5 +1,8 @@
+from uuid import uuid4
+
 from sqlalchemy import (
     Integer,
+    String,
     CheckConstraint
 )
 
@@ -47,4 +50,10 @@ class SyncState(Base):
         Integer,
         nullable=False,
         default=0
+    )
+
+    generation_id: Mapped[str] = mapped_column(
+        String(36),
+        nullable=False,
+        default=lambda: str(uuid4())
     )

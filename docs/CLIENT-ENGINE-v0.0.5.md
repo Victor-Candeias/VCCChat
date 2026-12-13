@@ -1,5 +1,16 @@
 # VCCChat ClientEngine - v0.0.5
 
+> **Ciclo de vida atualizado - SEC-001**
+>
+> SYNCHRONIZING representa a recuperacao em curso.
+> RESYNC_REQUIRED representa uma recuperacao mal-sucedida.
+> AUTH_REQUIRED tem prioridade perante falhas de autenticacao.
+> ONLINE exige a confirmacao da recuperacao da ligacao atual.
+> A cache antiga nao deve ser apresentada como autorizada
+> ou sincronizada enquanto a recuperacao estiver pendente.
+>
+> Consultar [SEC-001](SEC-001-v0.0.5.md).
+
 ## 1. Objetivo
 
 O ClientEngine é o núcleo assíncrono do cliente Python

@@ -1,3 +1,5 @@
+from tests.sync_cursor_helpers import read_test_generation
+
 import asyncio
 
 from types import SimpleNamespace
@@ -210,10 +212,7 @@ def test_feed_rejects_future_cursor(
 
     sequence, _ = read_sync_state()
 
-    cursor = encode_sync_cursor(
-        user["user_id"],
-        sequence + 1
-    )
+    cursor = encode_sync_cursor(user['user_id'], sequence + 1, generation_id=read_test_generation())
 
     response = changes(
         client,
@@ -262,7 +261,7 @@ def test_feed_empty_page(client, accounts):
 
     assert page["items"] == []
 
-    assert decode_sync_cursor(page['next_cursor'], user['user_id']) == decode_sync_cursor(cursor, user['user_id'])
+    assert decode_sync_cursor(page['next_cursor'], user['user_id'], generation_id=read_test_generation()) == decode_sync_cursor(cursor, user['user_id'], generation_id=read_test_generation())
 
     assert page["has_more"] is False
 
@@ -354,15 +353,9 @@ def test_feed_pagination(
             for item in page["items"]
         )
 
-        previous = decode_sync_cursor(
-            cursor,
-            user["user_id"]
-        )
+        previous = decode_sync_cursor(cursor, user['user_id'], generation_id=read_test_generation())
 
-        current = decode_sync_cursor(
-            page["next_cursor"],
-            user["user_id"]
-        )
+        current = decode_sync_cursor(page['next_cursor'], user['user_id'], generation_id=read_test_generation())
 
         assert current > previous
 
@@ -439,10 +432,7 @@ def test_feed_other_user_isolation(
 
     sequence, _ = read_sync_state()
 
-    assert decode_sync_cursor(
-        page["next_cursor"],
-        user["user_id"]
-    ) == sequence
+    assert decode_sync_cursor(page['next_cursor'], user['user_id'], generation_id=read_test_generation()) == sequence
 
 
 def test_feed_removed_member(
@@ -564,16 +554,11 @@ def test_feed_expired_cursor():
 
         user_id = str(uuid4())
 
-        cursor = encode_sync_cursor(
-            user_id,
-            4
-        )
+        cursor = encode_sync_cursor(user_id, 4, generation_id=TEST_GENERATION)
 
         db = AsyncMock()
 
-        db.execute.return_value = SimpleNamespace(
-            all=lambda: [(10, 5, None)]
-        )
+        _configure_mock_feed(db)
 
         with pytest.raises(HTTPException) as error:
 
@@ -595,16 +580,11 @@ def test_feed_minimum_valid_cursor():
 
         user_id = str(uuid4())
 
-        cursor = encode_sync_cursor(
-            user_id,
-            5
-        )
+        cursor = encode_sync_cursor(user_id, 5, generation_id=TEST_GENERATION)
 
         db = AsyncMock()
 
-        db.execute.return_value = SimpleNamespace(
-            all=lambda: [(10, 5, None)]
-        )
+        _configure_mock_feed(db)
 
         page = await get_incremental_changes(
             db,
@@ -617,15 +597,67 @@ def test_feed_minimum_valid_cursor():
 
         assert not page.has_more
 
-        assert decode_sync_cursor(
-            page.next_cursor,
-            user_id
-        ) == 10
+        assert decode_sync_cursor(page.next_cursor, user_id, generation_id=TEST_GENERATION) == 10
 
-        db.execute.assert_awaited_once()
+        assert db.execute.await_count + db.scalar.await_count == 2
 
         db.commit.assert_not_called()
 
         db.flush.assert_not_called()
 
     asyncio.run(run())
+
+
+TEST_GENERATION = 'e0d473ea-67f7-4bc6-a8a7-bcd9d032a273'
+
+
+def _configure_mock_feed(db):
+
+    from sqlalchemy.engine.result import (
+        IteratorResult,
+        SimpleResultMetaData,
+    )
+
+    queries = []
+
+    def result(statement):
+
+        names = [
+            description["name"]
+            for description in statement.column_descriptions
+        ]
+
+        queries.append(names)
+
+        if len(queries) == 1:
+
+            assert names == ["generation_id"]
+
+            values = (TEST_GENERATION,)
+
+        else:
+
+            assert len(queries) == 2
+
+            expected = {
+                "last_sequence_id": 10,
+                "min_valid_sequence_id": 5,
+                "SyncChange": None,
+                "generation_id": TEST_GENERATION,
+            }
+
+            assert len(names) == len(expected)
+            assert set(names) == set(expected)
+
+            values = tuple(expected[name] for name in names)
+
+        return IteratorResult(
+            SimpleResultMetaData(names),
+            iter([values])
+        )
+
+    db.execute.side_effect = result
+
+    db.scalar.side_effect = (
+        lambda statement: result(statement).scalar_one_or_none()
+    )

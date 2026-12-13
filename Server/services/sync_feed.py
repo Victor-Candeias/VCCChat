@@ -34,9 +34,24 @@ async def get_incremental_changes(
     limit: int
 ) -> SyncChangesResponse:
 
+    generation_result = await db.execute(
+        select(SyncState.generation_id)
+        .where(SyncState.id == 1)
+    )
+
+    generation_id = generation_result.scalar_one_or_none()
+
+    if generation_id is None:
+
+        raise HTTPException(
+            status_code=500,
+            detail="Synchronization state unavailable"
+        )
+
     sequence_id = decode_sync_cursor(
         cursor,
-        user_id
+        user_id,
+        generation_id=generation_id
     )
 
     later_boundary = aliased(SyncChange)
@@ -106,7 +121,8 @@ async def get_incremental_changes(
         select(
             SyncState.last_sequence_id,
             SyncState.min_valid_sequence_id,
-            SyncChange
+            SyncChange,
+            SyncState.generation_id
         )
         .select_from(SyncState)
         .outerjoin(
@@ -139,6 +155,13 @@ async def get_incremental_changes(
         raise HTTPException(
             status_code=500,
             detail="Synchronization state unavailable"
+        )
+
+    if rows[0][3] != generation_id:
+
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid synchronization cursor"
         )
 
     last_sequence_id = rows[0][0]
@@ -179,7 +202,8 @@ async def get_incremental_changes(
 
     next_cursor = encode_sync_cursor(
         user_id,
-        next_sequence_id
+        next_sequence_id,
+        generation_id=generation_id
     )
 
     return SyncChangesResponse(

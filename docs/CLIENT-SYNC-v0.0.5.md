@@ -1,5 +1,14 @@
 # VCCChat - Contrato de sincronização do cliente
 
+> **Contrato atualizado - SEC-001**
+>
+> A recuperacao automatica de cursores esta implementada.
+> A cache anterior permanece ate a substituicao atomica.
+> Os registos historicos que indicam a recuperacao como
+> pendente referem-se a etapas anteriores.
+>
+> Consultar [SEC-001](SEC-001-v0.0.5.md).
+
 ## 1. Identificação
 
 - Versão: v0.0.5
@@ -226,26 +235,28 @@ credenciais rejeitadas.
 
 ## 13. Cursores inválidos ou expirados
 
-HTTP 400 no endpoint incremental:
+A recuperacao automatica aplica-se a SyncCursorError:
 
-- Invalidar o cursor.
-- Iniciar reconciliação integral.
+- GET /sync/changes.
+- HTTP 400: Invalid synchronization cursor.
+- HTTP 410: Synchronization cursor expired.
 
-HTTP 410:
+Um erro HTTP generico nao inicia recuperacao.
 
-- Invalidar o cursor expirado.
-- Iniciar reconciliação integral.
+O cliente recolhe um novo checkpoint e snapshot completo.
 
-A recuperação deve:
+A cache anterior e preservada ate a substituicao atomica
+da cache e do checkpoint, com validacao da revisao esperada.
 
-1. Obter novo checkpoint.
-2. Recuperar todo o estado atualmente autorizado.
-3. Remover dados que deixaram de estar autorizados.
-4. Persistir atomicamente os dados e checkpoint.
-5. Recuperar alterações posteriores ao checkpoint.
+A sincronizacao incremental e retomada depois do commit.
 
-O novo checkpoint não deve ser confirmado
-antes de a reconciliação integral terminar.
+E permitida uma recuperacao por chamada de incremental_sync().
+
+Uma segunda rejeicao e propagada.
+
+incremental_sync_page() nao inicia recuperacao integral.
+
+Consultar [SEC-001](SEC-001-v0.0.5.md) para o contrato atual.
 
 ## 14. Permissões
 

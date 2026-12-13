@@ -1,5 +1,22 @@
 # Changelog
 
+## v0.0.5 - SEC-001 security correction
+
+- Bind V3 cursors to persistent history generations.
+- Reject cursors from previous generations.
+- Preserve the 71-character opaque cursor format.
+- Add Alembic revision d71b9e204acf.
+- Add bounded automatic cursor recovery.
+- Replace cache and checkpoints atomically.
+- Prevent premature ONLINE status.
+- Integrate RESYNC_REQUIRED failure handling.
+- Add offline restore generation rotation.
+- Add 16 permanent regression tests.
+- 135 accumulated targeted checks passed.
+- Updated full regression and release approval pending.
+
+See [SEC-001](docs/SEC-001-v0.0.5.md).
+
 ## [Unreleased] - v0.0.5
 
 ### Added

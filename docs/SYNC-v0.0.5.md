@@ -1,5 +1,17 @@
 # VCCChat - Sincronização incremental persistente
 
+> **Contrato atualizado - SEC-001**
+>
+> Os cursores atuais utilizam a versao V3 e a identidade
+> persistente sync_state.generation_id.
+> A revisao Alembic atual e d71b9e204acf.
+> Os cursores V1 e V2 sao rejeitados.
+> As descricoes anteriores do formato V2 e derivacao
+> sem geracao foram substituidas pelo novo contrato.
+> A rotacao da geracao apos restauro e obrigatoria.
+>
+> Consultar [SEC-001](SEC-001-v0.0.5.md).
+
 ## 1. Identificação
 
 - Versão de desenvolvimento: v0.0.5
@@ -211,7 +223,7 @@ Garantias:
 - Validação da associação ao utilizador autenticado.
 - Rejeição de cursores adulterados.
 - Rejeição de formatos Base64 não canónicos.
-- Rejeição de cursores V1.
+- Rejeição de cursores V1 e V2.
 - Invalidação dos cursores após rotação da chave JWT.
 
 Cada emissão utiliza um nonce aleatório.
@@ -381,17 +393,28 @@ o cursor anterior.
 
 ### 12.4. Recuperação de cursor expirado
 
-Perante HTTP 410:
+A recuperacao automatica aplica-se a SyncCursorError:
 
-1. Invalidar o cursor anterior.
-2. Obter um novo checkpoint.
-3. Reconciliar integralmente o estado local com
-   as conversas e mensagens atualmente autorizadas.
-4. Recuperar alterações incrementais ocorridas
-   desde o novo checkpoint.
+- GET /sync/changes.
+- HTTP 400: Invalid synchronization cursor.
+- HTTP 410: Synchronization cursor expired.
 
-O cliente deve remover da cache conversas às quais
-já não tem acesso.
+Um erro HTTP generico nao inicia recuperacao.
+
+O cliente recolhe um novo checkpoint e snapshot completo.
+
+A cache anterior e preservada ate a substituicao atomica
+da cache e do checkpoint, com validacao da revisao esperada.
+
+A sincronizacao incremental e retomada depois do commit.
+
+E permitida uma recuperacao por chamada de incremental_sync().
+
+Uma segunda rejeicao e propagada.
+
+incremental_sync_page() nao inicia recuperacao integral.
+
+Consultar [SEC-001](SEC-001-v0.0.5.md) para o contrato atual.
 
 ## 13. Persistência e WebSockets
 

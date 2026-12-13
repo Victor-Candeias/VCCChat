@@ -50,6 +50,10 @@ class RestHTTPError(RestError):
         )
 
 
+class SyncCursorError(RestHTTPError):
+    """The incremental synchronization cursor was rejected."""
+
+
 class RestClient:
 
     def __init__(
@@ -249,7 +253,35 @@ class RestClient:
                 "Retry-After"
             )
 
-            raise RestHTTPError(
+            error_type = RestHTTPError
+
+            if (
+                method == "GET"
+                and path == "/sync/changes"
+                and response.status_code in {400, 410}
+                and len(response.content) <= 4096
+            ):
+
+                expected_detail = (
+                    "Invalid synchronization cursor"
+                    if response.status_code == 400
+                    else "Synchronization cursor expired"
+                )
+
+                try:
+                    error_payload = response.json()
+
+                except ValueError:
+                    error_payload = None
+
+                if (
+                    isinstance(error_payload, dict)
+                    and error_payload.get("detail")
+                    == expected_detail
+                ):
+                    error_type = SyncCursorError
+
+            raise error_type(
                 response.status_code,
                 retry_after=retry_after
             )

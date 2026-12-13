@@ -37,10 +37,7 @@ def assert_invalid(cursor, user_id=USER_ID):
 
     with pytest.raises(HTTPException) as error:
 
-        decode_sync_cursor(
-            cursor,
-            user_id
-        )
+        decode_sync_cursor(cursor, user_id, generation_id=TEST_GENERATION)
 
     assert error.value.status_code == 400
 
@@ -91,7 +88,7 @@ def create_authenticated_cursor(
     nonce = os.urandom(NONCE_SIZE)
 
     encrypted = AESGCM(
-        get_encryption_key()
+        get_encryption_key(generation_id=TEST_GENERATION)
     ).encrypt(
         nonce,
         payload,
@@ -116,23 +113,14 @@ def create_authenticated_cursor(
 )
 def test_cursor_roundtrip(sequence_id):
 
-    cursor = encode_sync_cursor(
-        USER_ID,
-        sequence_id
-    )
+    cursor = encode_sync_cursor(USER_ID, sequence_id, generation_id=TEST_GENERATION)
 
-    assert decode_sync_cursor(
-        cursor,
-        USER_ID
-    ) == sequence_id
+    assert decode_sync_cursor(cursor, USER_ID, generation_id=TEST_GENERATION) == sequence_id
 
 
 def test_cursor_url_safe():
 
-    cursor = encode_sync_cursor(
-        USER_ID,
-        125
-    )
+    cursor = encode_sync_cursor(USER_ID, 125, generation_id=TEST_GENERATION)
 
     assert len(cursor) == 71
 
@@ -151,27 +139,15 @@ def test_cursor_url_safe():
 
 def test_cursor_same_user_same_sequence():
 
-    first = encode_sync_cursor(
-        USER_ID,
-        125
-    )
+    first = encode_sync_cursor(USER_ID, 125, generation_id=TEST_GENERATION)
 
-    second = encode_sync_cursor(
-        USER_ID,
-        125
-    )
+    second = encode_sync_cursor(USER_ID, 125, generation_id=TEST_GENERATION)
 
     assert first != second
 
-    assert decode_sync_cursor(
-        first,
-        USER_ID
-    ) == 125
+    assert decode_sync_cursor(first, USER_ID, generation_id=TEST_GENERATION) == 125
 
-    assert decode_sync_cursor(
-        second,
-        USER_ID
-    ) == 125
+    assert decode_sync_cursor(second, USER_ID, generation_id=TEST_GENERATION) == 125
 
     assert decode_raw(first)[1:13] != (
         decode_raw(second)[1:13]
@@ -180,27 +156,15 @@ def test_cursor_same_user_same_sequence():
 
 def test_cursor_different_users():
 
-    first = encode_sync_cursor(
-        USER_ID,
-        125
-    )
+    first = encode_sync_cursor(USER_ID, 125, generation_id=TEST_GENERATION)
 
-    second = encode_sync_cursor(
-        OTHER_USER_ID,
-        125
-    )
+    second = encode_sync_cursor(OTHER_USER_ID, 125, generation_id=TEST_GENERATION)
 
     assert first != second
 
-    assert decode_sync_cursor(
-        first,
-        USER_ID
-    ) == 125
+    assert decode_sync_cursor(first, USER_ID, generation_id=TEST_GENERATION) == 125
 
-    assert decode_sync_cursor(
-        second,
-        OTHER_USER_ID
-    ) == 125
+    assert decode_sync_cursor(second, OTHER_USER_ID, generation_id=TEST_GENERATION) == 125
 
     assert_invalid(first, OTHER_USER_ID)
 
@@ -209,35 +173,20 @@ def test_cursor_different_users():
 
 def test_cursor_different_sequences():
 
-    first = encode_sync_cursor(
-        USER_ID,
-        125
-    )
+    first = encode_sync_cursor(USER_ID, 125, generation_id=TEST_GENERATION)
 
-    second = encode_sync_cursor(
-        USER_ID,
-        126
-    )
+    second = encode_sync_cursor(USER_ID, 126, generation_id=TEST_GENERATION)
 
     assert first != second
 
-    assert decode_sync_cursor(
-        first,
-        USER_ID
-    ) == 125
+    assert decode_sync_cursor(first, USER_ID, generation_id=TEST_GENERATION) == 125
 
-    assert decode_sync_cursor(
-        second,
-        USER_ID
-    ) == 126
+    assert decode_sync_cursor(second, USER_ID, generation_id=TEST_GENERATION) == 126
 
 
 def test_cursor_other_user_rejected():
 
-    cursor = encode_sync_cursor(
-        USER_ID,
-        125
-    )
+    cursor = encode_sync_cursor(USER_ID, 125, generation_id=TEST_GENERATION)
 
     assert_invalid(
         cursor,
@@ -264,10 +213,7 @@ def test_malformed_cursor(cursor):
 
 def test_cursor_tampered_payload():
 
-    cursor = encode_sync_cursor(
-        USER_ID,
-        125
-    )
+    cursor = encode_sync_cursor(USER_ID, 125, generation_id=TEST_GENERATION)
 
     assert_invalid(
         tamper_cursor(
@@ -279,10 +225,7 @@ def test_cursor_tampered_payload():
 
 def test_cursor_tampered_auth_tag():
 
-    cursor = encode_sync_cursor(
-        USER_ID,
-        125
-    )
+    cursor = encode_sync_cursor(USER_ID, 125, generation_id=TEST_GENERATION)
 
     assert_invalid(
         tamper_cursor(cursor, -1)
@@ -291,30 +234,21 @@ def test_cursor_tampered_auth_tag():
 
 def test_cursor_truncated():
 
-    cursor = encode_sync_cursor(
-        USER_ID,
-        125
-    )
+    cursor = encode_sync_cursor(USER_ID, 125, generation_id=TEST_GENERATION)
 
     assert_invalid(cursor[:-4])
 
 
 def test_cursor_extra_data():
 
-    cursor = encode_sync_cursor(
-        USER_ID,
-        125
-    )
+    cursor = encode_sync_cursor(USER_ID, 125, generation_id=TEST_GENERATION)
 
     assert_invalid(cursor + "AAAA")
 
 
 def test_cursor_invalid_padding():
 
-    cursor = encode_sync_cursor(
-        USER_ID,
-        125
-    )
+    cursor = encode_sync_cursor(USER_ID, 125, generation_id=TEST_GENERATION)
 
     assert_invalid(cursor + "=")
 
@@ -334,28 +268,19 @@ def test_invalid_sequence_encoding(sequence_id):
 
     with pytest.raises(ValueError):
 
-        encode_sync_cursor(
-            USER_ID,
-            sequence_id
-        )
+        encode_sync_cursor(USER_ID, sequence_id, generation_id=TEST_GENERATION)
 
 
 def test_cursor_invalid_user():
 
     with pytest.raises(ValueError):
 
-        encode_sync_cursor(
-            "invalid-user",
-            125
-        )
+        encode_sync_cursor('invalid-user', 125, generation_id=TEST_GENERATION)
 
 
 def test_cursor_invalid_authenticated_user():
 
-    cursor = encode_sync_cursor(
-        USER_ID,
-        125
-    )
+    cursor = encode_sync_cursor(USER_ID, 125, generation_id=TEST_GENERATION)
 
     assert_invalid(
         cursor,
@@ -384,10 +309,7 @@ def test_cursor_authenticated_invalid_sequence():
 
 def test_cursor_secret_rotation(monkeypatch):
 
-    cursor = encode_sync_cursor(
-        USER_ID,
-        125
-    )
+    cursor = encode_sync_cursor(USER_ID, 125, generation_id=TEST_GENERATION)
 
     monkeypatch.setattr(
         settings,
@@ -397,15 +319,9 @@ def test_cursor_secret_rotation(monkeypatch):
 
     assert_invalid(cursor)
 
-    new_cursor = encode_sync_cursor(
-        USER_ID,
-        125
-    )
+    new_cursor = encode_sync_cursor(USER_ID, 125, generation_id=TEST_GENERATION)
 
-    assert decode_sync_cursor(
-        new_cursor,
-        USER_ID
-    ) == 125
+    assert decode_sync_cursor(new_cursor, USER_ID, generation_id=TEST_GENERATION) == 125
 
 
 def test_cursor_encryption_key_separation():
@@ -414,7 +330,7 @@ def test_cursor_encryption_key_separation():
         "utf-8"
     )
 
-    key = get_encryption_key()
+    key = get_encryption_key(generation_id=TEST_GENERATION)
 
     assert key != jwt_secret
 
@@ -431,10 +347,7 @@ def test_cursor_encryption_key_separation():
 
 def test_cursor_tampered_nonce():
 
-    cursor = encode_sync_cursor(
-        USER_ID,
-        125
-    )
+    cursor = encode_sync_cursor(USER_ID, 125, generation_id=TEST_GENERATION)
 
     assert_invalid(
         tamper_cursor(cursor, 1)
@@ -443,10 +356,7 @@ def test_cursor_tampered_nonce():
 
 def test_cursor_tampered_version():
 
-    cursor = encode_sync_cursor(
-        USER_ID,
-        125
-    )
+    cursor = encode_sync_cursor(USER_ID, 125, generation_id=TEST_GENERATION)
 
     assert_invalid(
         tamper_cursor(cursor, 0)
@@ -495,10 +405,7 @@ def test_cursor_v1_rejected():
 
 def test_cursor_noncanonical_base64():
 
-    cursor = encode_sync_cursor(
-        USER_ID,
-        125
-    )
+    cursor = encode_sync_cursor(USER_ID, 125, generation_id=TEST_GENERATION)
 
     alphabet = (
         "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
@@ -522,3 +429,6 @@ def test_cursor_noncanonical_base64():
     )
 
     assert_invalid(noncanonical)
+
+
+TEST_GENERATION = 'e0d473ea-67f7-4bc6-a8a7-bcd9d032a273'

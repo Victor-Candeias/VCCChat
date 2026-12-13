@@ -136,7 +136,8 @@ async def get_sync_checkpoint(
 
     cursor = encode_sync_cursor(
         current_user.id,
-        state.last_sequence_id
+        state.last_sequence_id,
+        generation_id=state.generation_id
     )
 
     response.headers["Cache-Control"] = "no-store"
